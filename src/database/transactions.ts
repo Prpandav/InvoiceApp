@@ -51,3 +51,12 @@ export function createSale(partyId: string | null, items: LineItem[]) {
 
   return transactionId;
 }
+
+export function getAllTransactions() {
+  return db.getAllSync(`
+    SELECT transactions.*, parties.name as party_name
+    FROM transactions
+    LEFT JOIN parties ON transactions.party_id = parties.id
+    ORDER BY date DESC
+  `);
+}

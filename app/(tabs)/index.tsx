@@ -100,6 +100,7 @@ export default function BillingScreen() {
       <TextInput
         style={styles.input}
         placeholder="Customer phone (optional)"
+        placeholderTextColor="#888"
         keyboardType="numeric"
         value={partyPhone}
         onChangeText={setPartyPhone}
@@ -107,6 +108,7 @@ export default function BillingScreen() {
       <TextInput
         style={styles.input}
         placeholder="Customer name (optional)"
+        placeholderTextColor="#888"
         value={partyName}
         onChangeText={setPartyName}
       />
@@ -155,9 +157,9 @@ export default function BillingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, paddingTop: 60 },
-  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
-  subheading: { fontSize: 16, fontWeight: '600', marginTop: 16, marginBottom: 8 },
+  container: { flex: 1, padding: 16, paddingTop: 60, backgroundColor: '#fff' },
+  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000' },
+  subheading: { fontSize: 16, fontWeight: '600', marginTop: 16, marginBottom: 8,color:'#000' },
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 8 },
   productChip: { backgroundColor: '#eef', padding: 12, borderRadius: 8, marginRight: 8, minWidth: 100 },
   productChipText: { fontWeight: '600' },
