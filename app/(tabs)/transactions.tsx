@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { getAllTransactions } from '../../src/database/transactions';
+import { generateAndShareInvoice } from '../../src/pdf/generateInvoicePdf';
 
 type FilterType = 'ALL' | 'UNPAID' | 'SALE';
 
@@ -32,13 +33,23 @@ export default function TransactionsScreen() {
         data={filtered}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={async () => {
+              try {
+                await generateAndShareInvoice(item.id);
+              } catch (error) {
+                Alert.alert('Error', 'Could not generate the invoice PDF.');
+                console.log(error);
+              }
+            }}
+          >
             <View>
               <Text style={styles.rowTitle}>{item.party_name ?? 'Cash Sale'}</Text>
               <Text style={styles.rowSub}>{item.transaction_type} · {item.status}</Text>
             </View>
             <Text style={styles.rowAmount}>₹{(item.grand_total / 100).toFixed(2)}</Text>
-          </View>
+          </TouchableOpacity>
         )}
         ListEmptyComponent={<Text style={styles.emptyText}>No transactions yet</Text>}
       />

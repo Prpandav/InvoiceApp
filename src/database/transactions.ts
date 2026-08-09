@@ -60,3 +60,23 @@ export function getAllTransactions() {
     ORDER BY date DESC
   `);
 }
+
+// Fetches everything needed to render an invoice: the transaction itself,
+// the customer's name/phone, and every line item with its product name
+export function getTransactionWithItems(transactionId: string) {
+  const transaction = db.getFirstSync(
+    `SELECT transactions.*, parties.name as party_name, parties.phone_number as party_phone
+     FROM transactions LEFT JOIN parties ON transactions.party_id = parties.id
+     WHERE transactions.id = ?`,
+    [transactionId]
+  ) as any;
+
+  const items = db.getAllSync(
+    `SELECT transaction_items.*, products.name as product_name
+     FROM transaction_items JOIN products ON transaction_items.product_id = products.id
+     WHERE transaction_id = ?`,
+    [transactionId]
+  ) as any[];
+
+  return { transaction, items };
+}
