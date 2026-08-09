@@ -1,98 +1,172 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { getAllProducts } from '../../src/database/products';
+import { addParty, getAllParties } from '../../src/database/parties';
+import { createSale } from '../../src/database/transactions';
+import { calculateTaxSplit } from '../../src/utils/tax';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type CartLine = {
+  productId: string;
+  name: string;
+  unitPriceInPaise: number;
+  taxRatePercent: number;
+  quantity: number;
+};
 
-export default function HomeScreen() {
+export default function BillingScreen() {
+  // Which customer this bill is for. null = walk-in/cash sale (allowed per SRS FR 1.1 fix)
+  const [partyPhone, setPartyPhone] = useState('');
+  const [partyName, setPartyName] = useState('');
+  const [selectedPartyId, setSelectedPartyId] = useState<string | null>(null);
+
+  // The running list of items added to this bill
+  const [cart, setCart] = useState<CartLine[]>([]);
+
+  const products = getAllProducts() as any[];
+
+  // Adds a product to the cart, or increases quantity if it's already there
+  function addToCart(product: any) {
+    setCart((prev) => {
+      const existing = prev.find((line) => line.productId === product.id);
+      if (existing) {
+        return prev.map((line) =>
+          line.productId === product.id ? { ...line, quantity: line.quantity + 1 } : line
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          unitPriceInPaise: product.sale_price,
+          taxRatePercent: product.tax_rate,
+          quantity: 1,
+        },
+      ];
+    });
+  }
+
+  // Calculates the bill's running total live, using the same tax logic as the database layer
+  // Assumes same-state (CGST+SGST) for now — place-of-supply override comes in a later phase
+  function calculateCartTotal() {
+    let subtotal = 0;
+    let totalTax = 0;
+    for (const line of cart) {
+      const lineSubtotal = line.unitPriceInPaise * line.quantity;
+      const { totalTax: lineTax } = calculateTaxSplit(lineSubtotal, line.taxRatePercent, '24', '24');
+      subtotal += lineSubtotal;
+      totalTax += lineTax;
+    }
+    return { subtotal, totalTax, grandTotal: subtotal + totalTax };
+  }
+
+  function handleSaveBill() {
+    if (cart.length === 0) {
+      Alert.alert('Empty bill', 'Add at least one item before saving.');
+      return;
+    }
+
+    // Resolve the party: use existing selection, or create a new one from typed name/phone,
+    // or leave null for a walk-in cash sale with no customer record
+    let partyId = selectedPartyId;
+    if (!partyId && partyName.trim()) {
+      partyId = addParty(partyName.trim(), partyPhone.trim() || null);
+    }
+
+    createSale(
+      partyId,
+      cart.map((line) => ({
+        productId: line.productId,
+        quantity: line.quantity,
+        unitPriceInPaise: line.unitPriceInPaise,
+        taxRatePercent: line.taxRatePercent,
+      }))
+    );
+
+    Alert.alert('Bill saved', 'The sale has been recorded.');
+    setCart([]);
+    setPartyPhone('');
+    setPartyName('');
+    setSelectedPartyId(null);
+  }
+
+  const { subtotal, totalTax, grandTotal } = calculateCartTotal();
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.heading}>New Bill</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {/* Customer intake — phone-first per FR 1.1, but not required (cash sale allowed) */}
+      <TextInput
+        style={styles.input}
+        placeholder="Customer phone (optional)"
+        keyboardType="numeric"
+        value={partyPhone}
+        onChangeText={setPartyPhone}
+      />
+      <TextInput
+        style={styles.input}
+        placeholder="Customer name (optional)"
+        value={partyName}
+        onChangeText={setPartyName}
+      />
+
+      <Text style={styles.subheading}>Tap a product to add it</Text>
+      <FlatList
+        horizontal
+        data={products}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <TouchableOpacity style={styles.productChip} onPress={() => addToCart(item)}>
+            <Text style={styles.productChipText}>{item.name}</Text>
+            <Text style={styles.productChipPrice}>₹{(item.sale_price / 100).toFixed(2)}</Text>
+          </TouchableOpacity>
+        )}
+      />
+
+      <Text style={styles.subheading}>Cart</Text>
+      <FlatList
+        data={cart}
+        keyExtractor={(item) => item.productId}
+        renderItem={({ item }) => (
+          <View style={styles.cartRow}>
+            <Text style={styles.cartRowText}>
+              {item.name} × {item.quantity}
+            </Text>
+            <Text style={styles.cartRowText}>
+              ₹{((item.unitPriceInPaise * item.quantity) / 100).toFixed(2)}
+            </Text>
+          </View>
+        )}
+        ListEmptyComponent={<Text style={styles.emptyText}>No items yet</Text>}
+      />
+
+      <View style={styles.totalsBox}>
+        <Text>Subtotal: ₹{(subtotal / 100).toFixed(2)}</Text>
+        <Text>Tax: ₹{(totalTax / 100).toFixed(2)}</Text>
+        <Text style={styles.grandTotal}>Total: ₹{(grandTotal / 100).toFixed(2)}</Text>
+      </View>
+
+      <TouchableOpacity style={styles.saveButton} onPress={handleSaveBill}>
+        <Text style={styles.saveButtonText}>Save Bill</Text>
+      </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  container: { flex: 1, padding: 16, paddingTop: 60 },
+  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16 },
+  subheading: { fontSize: 16, fontWeight: '600', marginTop: 16, marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 8 },
+  productChip: { backgroundColor: '#eef', padding: 12, borderRadius: 8, marginRight: 8, minWidth: 100 },
+  productChipText: { fontWeight: '600' },
+  productChipPrice: { color: '#555' },
+  cartRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+  cartRowText: { fontSize: 15 },
+  emptyText: { color: '#888', fontStyle: 'italic' },
+  totalsBox: { marginTop: 16, padding: 12, backgroundColor: '#f5f5f5', borderRadius: 8 },
+  grandTotal: { fontWeight: 'bold', fontSize: 18, marginTop: 4 },
+  saveButton: { backgroundColor: '#2a7', padding: 16, borderRadius: 8, marginTop: 16, alignItems: 'center' },
+  saveButtonText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
 });

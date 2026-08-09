@@ -16,3 +16,12 @@ export function addProduct(name: string, salePriceRupees: number, taxRate: numbe
 export function getAllProducts() {
   return db.getAllSync(`SELECT * FROM products`);
 }
+
+export function seedSampleProductsIfEmpty() {
+  const existing = getAllProducts();
+  if (existing.length === 0) {
+    addProduct('Exide Battery 12V', 4500, 18);
+    addProduct('Amaron Battery 9V', 2200, 18);
+    addProduct('Copper Wire (1m)', 50, 12);
+  }
+}

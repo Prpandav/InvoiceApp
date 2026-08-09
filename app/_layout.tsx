@@ -6,6 +6,7 @@ import 'react-native-reanimated';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useEffect } from 'react';
 import { initDatabase } from '../src/database/schema';
+import { seedSampleProductsIfEmpty } from '../src/database/products';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -15,6 +16,7 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   useEffect(() => {
     initDatabase();
+    seedSampleProductsIfEmpty();
     console.log('Database initialized');
   }, []);
 
