@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, paddingTop: 60, backgroundColor: '#fff' },
   heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000' },
   filterRow: { flexDirection: 'row', marginBottom: 16 },
-  filterChip: { paddingVertical: 6, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#eee', marginRight: 8 },
+  filterChip: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, backgroundColor: '#eee', marginRight: 8, minHeight: 44 },
   filterChipActive: { backgroundColor: '#2a7' },
   filterText: { color: '#333' },
   filterTextActive: { color: 'white', fontWeight: '600' },

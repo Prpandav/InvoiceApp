@@ -37,7 +37,7 @@ export default function PartiesScreen() {
                 ₹{(item.liveBalance / 100).toFixed(2)}
               </Text>
               {item.liveBalance > 0 && (
-                <TouchableOpacity onPress={() => handleReceivePayment(item.id, item.name)}>
+                <TouchableOpacity onPress={() => handleReceivePayment(item.id, item.name)} style={{ paddingVertical: 8, paddingHorizontal: 4 }}>
                   <Text style={styles.receiveLink}>Receive Payment</Text>
                 </TouchableOpacity>
               )}
@@ -52,7 +52,7 @@ export default function PartiesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, paddingTop: 60, backgroundColor: '#fff' },
-  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000' },
+  heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000'    },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
   rowTitle: { fontWeight: '600', fontSize: 15 },
   rowSub: { color: '#888', fontSize: 12, marginTop: 2 },

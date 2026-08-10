@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000' },
   subheading: { fontSize: 16, fontWeight: '600', marginTop: 16, marginBottom: 8,color:'#000' },
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 8 },
-  productChip: { backgroundColor: '#eef', padding: 12, borderRadius: 8, marginRight: 8, minWidth: 100 },
+  productChip: { backgroundColor: '#eef', padding: 14, borderRadius: 8, marginRight: 8, minWidth: 100, minHeight: 48 },
   productChipText: { fontWeight: '600' },
   productChipPrice: { color: '#555' },
   cartRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },

@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, paddingTop: 60, backgroundColor: '#fff' },
   heading: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, color:'#000' },
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 12, marginBottom: 8 },
-  addButton: { backgroundColor: '#2a7', padding: 12, borderRadius: 8, alignItems: 'center', marginBottom: 16 },
+  addButton: { backgroundColor: '#2a7', padding: 14, borderRadius: 8, alignItems: 'center', marginBottom: 16, minHeight: 48 },
   addButtonText: { color: 'white', fontWeight: 'bold' },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#eee' },
   rowTitle: { fontSize: 15 },
