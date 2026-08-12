@@ -9,6 +9,7 @@ export default function TabLayout() {
       <Tabs.Screen name="transactions" options={{ title: 'Transactions', tabBarIcon: ({ color, size }) => <Ionicons name="receipt" color={color} size={size} /> }} />
       <Tabs.Screen name="inventory" options={{ title: 'Inventory', tabBarIcon: ({ color, size }) => <Ionicons name="cube" color={color} size={size} /> }} />
       <Tabs.Screen name="parties" options={{ title: 'Parties', tabBarIcon: ({ color, size }) => <Ionicons name="people" color={color} size={size} /> }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Ionicons name="settings" color={color} size={size} /> }} />
     </Tabs>
   );
 }

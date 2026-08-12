@@ -80,3 +80,6 @@ export function getTransactionWithItems(transactionId: string) {
 
   return { transaction, items };
 }
+export function getAllTransactionItems() {
+  return db.getAllSync(`SELECT * FROM transaction_items`);
+}
