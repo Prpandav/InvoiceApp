@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pushSyncData } from '../controllers/syncController';
+import { pushSyncData, pullSyncDataHandler } from '../controllers/syncController';
 import { authenticateToken } from '../middleware/authMiddleware';
 
 const router = Router();
@@ -8,5 +8,6 @@ const router = Router();
 router.use(authenticateToken);
 
 router.post('/push', pushSyncData);
+router.get('/pull/:businessId', pullSyncDataHandler); 
 
 export default router;

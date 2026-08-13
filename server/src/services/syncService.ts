@@ -64,3 +64,23 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
   return syncedIds;
 };
+
+export const pullSyncData = async (businessId: string) => {
+  const parties = await prisma.party.findMany({ where: { businessId } });
+  const products = await prisma.product.findMany({ where: { businessId } });
+  const transactions = await prisma.transaction.findMany({ where: { businessId } });
+  
+  // Fetch all items belonging to this business's transactions
+  const transactionItems = await prisma.transactionItem.findMany({
+    where: { 
+      transaction: { businessId } 
+    }
+  });
+
+  return {
+    parties,
+    products,
+    transactions,
+    transactionItems,
+  };
+};
