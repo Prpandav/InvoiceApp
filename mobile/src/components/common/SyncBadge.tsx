@@ -1,0 +1,1 @@
+// SyncBadge.tsx
