@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import {prisma} from '../config/database';
+import { config } from '../config/env';
 
-const prisma = new PrismaClient();
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+const JWT_SECRET = config.jwtSecret;
 
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {

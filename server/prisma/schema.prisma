@@ -42,6 +42,8 @@ model BusinessProfile {
   parties      Party[]
   products     Product[]
   transactions Transaction[]
+  priceLists    PriceList[]
+  invoiceSeries InvoiceSeries[]
 
   @@map("business_profiles")
 }
@@ -82,6 +84,7 @@ model Product {
 
   business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
   transactionItems TransactionItem[]
+  priceListEntries ProductPriceListEntry[]
 
   @@map("products")
 }
@@ -134,6 +137,58 @@ model TransactionItem {
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   product     Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
-
+  warrantyClaims WarrantyClaim[]
   @@map("transaction_items")
+}
+
+model PriceList {
+  id          String   @id
+  businessId  String   @map("business_id")
+  name        String   // e.g., "Retail", "Dealer"
+  isDefault   Int      @default(0) @map("is_default")
+  
+  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  entries  ProductPriceListEntry[]
+
+  @@map("price_lists")
+}
+
+model ProductPriceListEntry {
+  id          String   @id
+  productId   String   @map("product_id")
+  priceListId String   @map("price_list_id")
+  price       Int      // Stored in paise
+
+  priceList PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_price_list_entries")
+}
+
+model InvoiceSeries {
+  id            String   @id
+  businessId    String   @map("business_id")
+  prefix        String   @default("INV")
+  financialYear String   @map("financial_year") // e.g., '26-27'
+  lastNumber    Int      @default(0) @map("last_number")
+
+  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, prefix, financialYear])
+  @@map("invoice_series")
+}
+
+model WarrantyClaim {
+  id                        String   @id
+  originalTransactionItemId String   @map("original_transaction_item_id")
+  claimDate                 DateTime @default(now()) @map("claim_date")
+  resolution                String   // 'REPLACED', 'REFUNDED', 'REPAIRED', 'REJECTED'
+  linkedCreditNoteId        String?  @map("linked_credit_note_id")
+  notes                     String?
+  updatedAt                 DateTime @default(now()) @map("updated_at")
+  isSynced                  Int      @default(1) @map("is_synced")
+
+  transactionItem TransactionItem @relation(fields: [originalTransactionItemId], references: [id])
+  
+  @@map("warranty_claims")
 }

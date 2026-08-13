@@ -1,9 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { generateGstr1Csv } from '../services/gstrExportService';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../config/database';
 
 export const exportGstr1 = async (req: AuthRequest, res: Response): Promise<void> => {
   try {

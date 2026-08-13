@@ -1,10 +1,9 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { processBatchSync } from '../services/syncService';
-import { PrismaClient } from '@prisma/client';
 import { pullSyncData } from '../services/syncService';
+import { prisma } from '../config/database';
 
-const prisma = new PrismaClient();
 
 export const pushSyncData = async (req: AuthRequest, res: Response): Promise<void> => {
   try {

@@ -1,8 +1,7 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { prisma } from '../config/database';
 
-const prisma = new PrismaClient();
 
 export const createBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
