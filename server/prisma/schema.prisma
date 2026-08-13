@@ -1,1 +1,139 @@
 // schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String           @id @default(uuid())
+  name         String
+  email        String           @unique
+  password     String
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  businesses   BusinessProfile[]
+
+  @@map("users")
+}
+
+model BusinessProfile {
+  id                 String   @id @default(uuid())
+  userId             String   @map("user_id")
+  businessName       String   @map("business_name")
+  phone              String
+  email              String
+  gstin              String?
+  stateCode          String   @default("24") @map("state_code")
+  upiId              String?  @map("upi_id")
+  bankName           String?  @map("bank_name")
+  bankAccountNo      String?  @map("bank_account_no")
+  bankIfsc           String?  @map("bank_ifsc")
+  address            String?
+  logoUri            String?  @map("logo_uri")
+  invoiceFooterNote  String?  @default("Thank you for your business!") @map("invoice_footer_note")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parties      Party[]
+  products     Product[]
+  transactions Transaction[]
+
+  @@map("business_profiles")
+}
+
+model Party {
+  id           String   @id
+  businessId   String   @map("business_id")
+  name         String
+  phoneNumber  String?  @map("phone_number")
+  partyType    String   @default("UNREGISTERED") @map("party_type")
+  gstin        String?
+  stateCode    String?  @default("24") @map("state_code")
+  balance      Int      @default(0) // Stored in paise
+  address      String?
+  updatedAt    DateTime @default(now()) @map("updated_at")
+  isSynced     Int      @default(1) @map("is_synced")
+
+  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("parties")
+}
+
+model Product {
+  id                String   @id
+  businessId        String   @map("business_id")
+  name              String
+  hsnSacCode        String   @map("hsn_sac_code")
+  unitOfMeasure     String   @default("PCS") @map("unit_of_measure")
+  barcode           String?
+  salePrice         Int      @map("sale_price") // Stored in paise
+  purchasePrice     Int      @default(0) @map("purchase_price")
+  taxRate           Float    @default(0.00) @map("tax_rate")
+  stockQuantity     Float    @default(0.00) @map("stock_quantity")
+  lowStockThreshold Float    @default(5.00) @map("low_stock_threshold")
+  updatedAt         DateTime @default(now()) @map("updated_at")
+  isSynced          Int      @default(1) @map("is_synced")
+
+  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  transactionItems TransactionItem[]
+
+  @@map("products")
+}
+
+model Transaction {
+  id                      String   @id
+  businessId              String   @map("business_id")
+  transactionType         String   @map("transaction_type") // 'SALE', 'PURCHASE', 'EXPENSE', 'CREDIT_NOTE'
+  invoiceNumber           String?  @map("invoice_number")
+  referenceTransactionId  String?  @map("reference_transaction_id")
+  partyId                 String?  @map("party_id")
+  placeOfSupplyStateCode  String?  @map("place_of_supply_state_code")
+  date                    DateTime @default(now())
+  subtotal                Int
+  discountAmount          Int      @default(0) @map("discount_amount")
+  cgstAmount              Int      @default(0) @map("cgst_amount")
+  sgstAmount              Int      @default(0) @map("sgst_amount")
+  igstAmount              Int      @default(0) @map("igst_amount")
+  roundOffAmount          Int      @default(0) @map("round_off_amount")
+  grandTotal              Int      @map("grand_total")
+  paidAmount              Int      @default(0) @map("paid_amount")
+  paymentMode             String?  @map("payment_mode")
+  status                  String   @default("UNPAID")
+  isVoided                Int      @default(0) @map("is_voided")
+  voidReason              String?  @map("void_reason")
+  idempotencyKey          String?  @unique @map("idempotency_key")
+  updatedAt               DateTime @default(now()) @map("updated_at")
+  isSynced                Int      @default(1) @map("is_synced")
+
+  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  party    Party?          @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  items    TransactionItem[]
+
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id              String   @id
+  transactionId   String   @map("transaction_id")
+  productId       String?  @map("product_id")
+  serialNumber    String?  @map("serial_number")
+  warrantyPeriod  String?  @map("warranty_period")
+  quantity        Float
+  unitPrice       Int      @map("unit_price") // Stored in paise
+  discountAmount  Int      @default(0) @map("discount_amount")
+  taxAmount       Int      @map("tax_amount") // Stored in paise
+  total           Int      // Stored in paise
+  updatedAt       DateTime @default(now()) @map("updated_at")
+  isSynced        Int      @default(1) @map("is_synced")
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product     Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("transaction_items")
+}
