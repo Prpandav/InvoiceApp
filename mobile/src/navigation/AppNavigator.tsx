@@ -1,1 +1,36 @@
-// AppNavigator.tsx
+import React from 'react';
+import { View, ActivityIndicator } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useAuth } from '../hooks/useAuth';
+import { AuthNavigator } from './AuthNavigator';
+import { TabNavigator } from './TabNavigator';
+import { SetupBusinessScreen } from '../screens/auth/SetupBusinessScreen';
+
+const Stack = createNativeStackNavigator();
+
+export const AppNavigator = () => {
+  const { user, activeBusiness, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <View className="flex-1 justify-center items-center bg-surface-canvas">
+        <ActivityIndicator size="large" color="#2563eb" />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {!user ? (
+          <Stack.Screen name="Auth" component={AuthNavigator} />
+        ) : !activeBusiness ? (
+          <Stack.Screen name="SetupBusiness" component={SetupBusinessScreen} />
+        ) : (
+          <Stack.Screen name="Main" component={TabNavigator} />
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+};
