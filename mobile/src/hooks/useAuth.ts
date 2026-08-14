@@ -1,1 +1,126 @@
-// useAuth.ts
+import { useState, useEffect, useCallback } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { User, BusinessProfile } from '../types/models';
+import { apiClient } from '../api/client';
+import { db } from '../database/sqlite';
+
+export const useAuth = () => {
+  const [user, setUser] = useState<User | null>(null);
+  const [activeBusiness, setActiveBusiness] = useState<BusinessProfile | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const loadLocalBusiness = useCallback(() => {
+    try {
+      const row = db.getFirstSync<any>(
+        'SELECT * FROM business_profile ORDER BY updated_at DESC LIMIT 1'
+      );
+      if (row) {
+        setActiveBusiness({
+          id: row.id,
+          userId: row.user_id,
+          businessName: row.business_name,
+          phone: row.phone,
+          email: row.email,
+          gstin: row.gstin,
+          stateCode: row.state_code,
+          upiId: row.upi_id,
+          bankName: row.bank_name,
+          bankAccountNo: row.bank_account_no,
+          bankIfsc: row.bank_ifsc,
+          address: row.address,
+          logoUri: row.logo_uri,
+          invoiceFooterNote: row.invoice_footer_note,
+        });
+      } else {
+        setActiveBusiness(null);
+      }
+    } catch (err) {
+      console.error('Failed to load local business profile:', err);
+    }
+  }, []);
+
+  const checkAuthSession = useCallback(async () => {
+    try {
+      setLoading(true);
+      const storedUser = await SecureStore.getItemAsync('user_data');
+      const storedToken = await SecureStore.getItemAsync('auth_token');
+
+      if (storedUser && storedToken) {
+        setUser(JSON.parse(storedUser));
+        loadLocalBusiness();
+      } else {
+        setUser(null);
+        setActiveBusiness(null);
+      }
+    } catch (e) {
+      console.error('Failed to load auth session:', e);
+    } finally {
+      setLoading(false);
+    }
+  }, [loadLocalBusiness]);
+
+  useEffect(() => {
+    checkAuthSession();
+  }, [checkAuthSession]);
+
+  const login = async (token: string, userData: User) => {
+    await SecureStore.setItemAsync('auth_token', token);
+    await SecureStore.setItemAsync('user_data', JSON.stringify(userData));
+    setUser(userData);
+
+    // Fetch user businesses from cloud to seed or restore local state
+    try {
+      const res = await apiClient.get('/business');
+      if (res.data?.businesses && res.data.businesses.length > 0) {
+        const b = res.data.businesses[0];
+        db.runSync(
+          `INSERT OR REPLACE INTO business_profile 
+           (id, user_id, business_name, phone, email, gstin, state_code, upi_id, address, is_synced)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [b.id, userData.id, b.businessName, b.phone, b.email, b.gstin || null, b.stateCode || '24', b.upiId || null, b.address || null]
+        );
+        loadLocalBusiness();
+      }
+    } catch (e) {
+      console.warn('Could not sync business profile on login:', e);
+      loadLocalBusiness();
+    }
+  };
+
+  const setBusiness = (business: BusinessProfile) => {
+    db.runSync(
+      `INSERT OR REPLACE INTO business_profile 
+       (id, user_id, business_name, phone, email, gstin, state_code, upi_id, address, is_synced)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      [
+        business.id,
+        business.userId,
+        business.businessName,
+        business.phone,
+        business.email,
+        business.gstin || null,
+        business.stateCode || '24',
+        business.upiId || null,
+        business.address || null,
+      ]
+    );
+    setActiveBusiness(business);
+  };
+
+  const logout = async () => {
+    await SecureStore.deleteItemAsync('auth_token');
+    await SecureStore.deleteItemAsync('user_data');
+    setUser(null);
+    setActiveBusiness(null);
+  };
+
+  return {
+    user,
+    activeBusiness,
+    loading,
+    login,
+    setBusiness,
+    logout,
+    refreshBusiness: loadLocalBusiness,
+  };
+};
