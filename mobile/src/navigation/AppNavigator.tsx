@@ -6,8 +6,18 @@ import { useAuth } from '../hooks/useAuth';
 import { AuthNavigator } from './AuthNavigator';
 import { TabNavigator } from './TabNavigator';
 import { SetupBusinessScreen } from '../screens/auth/SetupBusinessScreen';
+import { PartyLedgerScreen } from '../screens/parties/PartyLedgerScreen';
+import { ProductDetailScreen } from '../screens/inventory/ProductDetailScreen';
 
-const Stack = createNativeStackNavigator();
+export type RootStackParamList = {
+  Auth: undefined;
+  SetupBusiness: undefined;
+  Main: undefined;
+  PartyLedger: { partyId: string };
+  ProductDetail: { productId: string };
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const AppNavigator = () => {
   const { user, activeBusiness, loading } = useAuth();
@@ -28,7 +38,11 @@ export const AppNavigator = () => {
         ) : !activeBusiness ? (
           <Stack.Screen name="SetupBusiness" component={SetupBusinessScreen} />
         ) : (
-          <Stack.Screen name="Main" component={TabNavigator} />
+          <>
+            <Stack.Screen name="Main" component={TabNavigator} />
+            <Stack.Screen name="PartyLedger" component={PartyLedgerScreen} />
+            <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+          </>
         )}
       </Stack.Navigator>
     </NavigationContainer>

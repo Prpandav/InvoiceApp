@@ -11,6 +11,10 @@ export const partyDao = {
     );
   },
 
+  getById: (id: string): Party | null => {
+    return db.getFirstSync<Party>('SELECT * FROM parties WHERE id = ?', [id]);
+  },
+
   create: (party: Omit<Party, 'id' | 'isSynced' | 'updatedAt'>): Party => {
     const id = Crypto.randomUUID();
     const now = getCurrentISODate();

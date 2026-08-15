@@ -1,1 +1,0 @@
-// RecordPaymentModal.tsx

@@ -11,6 +11,10 @@ export const productDao = {
     );
   },
 
+  getById: (id: string): Product | null => {
+    return db.getFirstSync<Product>('SELECT * FROM products WHERE id = ?', [id]);
+  },
+
   create: (product: Omit<Product, 'id' | 'isSynced' | 'updatedAt'>): Product => {
     const id = Crypto.randomUUID();
     const now = getCurrentISODate();
