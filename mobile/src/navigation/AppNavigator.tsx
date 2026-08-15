@@ -8,6 +8,9 @@ import { TabNavigator } from './TabNavigator';
 import { SetupBusinessScreen } from '../screens/auth/SetupBusinessScreen';
 import { PartyLedgerScreen } from '../screens/parties/PartyLedgerScreen';
 import { ProductDetailScreen } from '../screens/inventory/ProductDetailScreen';
+import { CreateInvoiceScreen } from '../screens/invoices/CreateInvoiceScreen';
+import { InvoiceDetailScreen } from '../screens/invoices/InvoiceDetailScreen';
+import { PrintPreviewScreen } from '../screens/invoices/PrintPreviewScreen';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -15,6 +18,9 @@ export type RootStackParamList = {
   Main: undefined;
   PartyLedger: { partyId: string };
   ProductDetail: { productId: string };
+  CreateInvoice: undefined;
+  InvoiceDetail: { transactionId: string };
+  PrintPreview: { transactionId: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -42,6 +48,9 @@ export const AppNavigator = () => {
             <Stack.Screen name="Main" component={TabNavigator} />
             <Stack.Screen name="PartyLedger" component={PartyLedgerScreen} />
             <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+            <Stack.Screen name="CreateInvoice" component={CreateInvoiceScreen} />
+            <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} />
+            <Stack.Screen name="PrintPreview" component={PrintPreviewScreen} />
           </>
         )}
       </Stack.Navigator>
