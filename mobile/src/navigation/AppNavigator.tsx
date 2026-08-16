@@ -11,6 +11,7 @@ import { ProductDetailScreen } from '../screens/inventory/ProductDetailScreen';
 import { CreateInvoiceScreen } from '../screens/invoices/CreateInvoiceScreen';
 import { InvoiceDetailScreen } from '../screens/invoices/InvoiceDetailScreen';
 import { PrintPreviewScreen } from '../screens/invoices/PrintPreviewScreen';
+import { BusinessProfileScreen } from '../screens/settings/BusinessProfileScreen';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -21,6 +22,7 @@ export type RootStackParamList = {
   CreateInvoice: undefined;
   InvoiceDetail: { transactionId: string };
   PrintPreview: { transactionId: string };
+  BusinessProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -51,6 +53,7 @@ export const AppNavigator = () => {
             <Stack.Screen name="CreateInvoice" component={CreateInvoiceScreen} />
             <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} />
             <Stack.Screen name="PrintPreview" component={PrintPreviewScreen} />
+            <Stack.Screen name="BusinessProfile" component={BusinessProfileScreen} />
           </>
         )}
       </Stack.Navigator>
