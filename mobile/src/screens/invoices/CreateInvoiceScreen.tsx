@@ -247,6 +247,12 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
               onIncrement={() => updateQuantity(idx, 1)}
               onDecrement={() => updateQuantity(idx, -1)}
               onRemove={() => updateQuantity(idx, -item.quantity)}
+              onUpdateSerial={(serial, warranty) => {
+                const updated = [...draftItems];
+                updated[idx].serialNumber = serial;
+                updated[idx].warrantyPeriod = warranty;
+                setDraftItems(updated);
+              }}
             />
           ))
         )}

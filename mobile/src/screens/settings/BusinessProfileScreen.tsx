@@ -109,6 +109,16 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           <Button title="Save Profile Changes" onPress={handleSave} />
         </View>
 
+        {/* Sync Diagnostics Navigation Button */}
+        <TouchableOpacity
+          onPress={() => navigation.navigate('SyncSettings')}
+          className="bg-white border border-slate-200 p-3.5 rounded-xl items-center mb-3 flex-row justify-center active:opacity-75"
+        >
+          <Ionicons name="sync-outline" size={18} color="#0f172a" className="mr-2" />
+          <Text className="text-sm font-bold text-ink-primary ml-2 uppercase">Sync Diagnostics</Text>
+        </TouchableOpacity>
+
+        {/* Sign Out Button */}
         <TouchableOpacity
           onPress={handleLogout}
           className="bg-rose-50 border border-rose-200 p-3.5 rounded-xl items-center mb-8 active:opacity-75"
