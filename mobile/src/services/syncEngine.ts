@@ -39,7 +39,7 @@ export const syncEngine = {
     const unsyncedParties = db.getAllSync<any>(
       'SELECT * FROM parties WHERE business_id = ? AND is_synced = 0',
       [businessId]
-    ).map((p): Party => ({
+    ).map((p: any): Party => ({
       id: p.id,
       businessId: p.business_id,
       name: p.name,
@@ -55,7 +55,7 @@ export const syncEngine = {
     const unsyncedProducts = db.getAllSync<any>(
       'SELECT * FROM products WHERE business_id = ? AND is_synced = 0',
       [businessId]
-    ).map((pr): Product => ({
+    ).map((pr: any): Product => ({
       id: pr.id,
       businessId: pr.business_id,
       name: pr.name,
@@ -73,7 +73,7 @@ export const syncEngine = {
     const unsyncedTransactions = db.getAllSync<any>(
       'SELECT * FROM transactions WHERE business_id = ? AND is_synced = 0',
       [businessId]
-    ).map((t): Transaction => ({
+    ).map((t: any): Transaction => ({
       id: t.id,
       businessId: t.business_id,
       transactionType: t.transaction_type,
@@ -102,7 +102,7 @@ export const syncEngine = {
        INNER JOIN transactions t ON ti.transaction_id = t.id
        WHERE t.business_id = ? AND ti.is_synced = 0`,
       [businessId]
-    ).map((i): TransactionItem => ({
+    ).map((i: any): TransactionItem => ({
       id: i.id,
       transactionId: i.transaction_id,
       productId: i.product_id,
@@ -133,7 +133,6 @@ export const syncEngine = {
         },
       });
 
-      // Mark acknowledged entities as synced locally
       db.execSync('BEGIN TRANSACTION;');
       try {
         if (pushRes.syncedIds.parties?.length) {

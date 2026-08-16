@@ -18,7 +18,7 @@ export const transactionDao = {
     );
   },
 
-  // Fetch a single transaction with all child line items
+  // Fetch single transaction with all child line items
   getByIdWithItems: (id: string): { transaction: Transaction; items: TransactionItem[] } | null => {
     const txn = db.getFirstSync<any>(
       `SELECT t.*, p.name as partyName, p.phone_number as partyPhone, p.gstin as partyGstin, p.address as partyAddress
@@ -64,7 +64,7 @@ export const transactionDao = {
       isSynced: txn.is_synced,
     };
 
-    const formattedItems: TransactionItem[] = items.map((item) => ({
+    const formattedItems: TransactionItem[] = items.map((item: any) => ({
       id: item.id,
       transactionId: item.transaction_id,
       productId: item.product_id,
@@ -147,7 +147,6 @@ export const transactionDao = {
           ]
         );
 
-        // Deduct inventory when sale is recorded
         if (item.productId && txn.transactionType === 'SALE') {
           productDao.deductStock(item.productId, item.quantity);
         }
