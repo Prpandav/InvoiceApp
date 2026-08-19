@@ -1,13 +1,19 @@
 import { Router } from 'express';
-import { createBusinessProfile, getBusinessProfiles } from '../controllers/businessController';
-import { authenticateToken } from '../middleware/authMiddleware';
+import { 
+  createBusinessProfile, 
+  getMyBusinessProfile, 
+  updateBusinessProfile 
+} from '../controllers/businessController';
+import { authMiddleware } from '../middleware/authMiddleware';
 
 const router = Router();
 
-// This middleware protects ALL routes below it
-router.use(authenticateToken);
+// All business routes require the user to be logged in
+router.use(authMiddleware);
 
-router.post('/', createBusinessProfile);
-router.get('/', getBusinessProfiles);
+// Mobile app routes for business profile
+router.post('/setup', createBusinessProfile);
+router.get('/my', getMyBusinessProfile);
+router.put('/:id', updateBusinessProfile);
 
 export default router;

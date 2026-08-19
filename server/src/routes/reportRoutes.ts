@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { exportGstr1 } from '../controllers/reportController';
-import { authenticateToken } from '../middleware/authMiddleware';
+import { authMiddleware } from '../middleware/authMiddleware';
 
 const router = Router();
 
-router.use(authenticateToken);
+// Reports require authentication
+router.use(authMiddleware);
 
+// The controller expects `businessId` as a URL parameter
 router.get('/gstr1/:businessId', exportGstr1);
 
 export default router;

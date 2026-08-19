@@ -9,28 +9,43 @@ export const exportGstr1 = async (req: AuthRequest, res: Response): Promise<void
     const { businessId } = req.params;
     const { month, year } = req.query; // e.g., ?month=08&year=2026
 
+    // 1. Ensure user is authenticated
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
     if (!businessId || !month || !year) {
       res.status(400).json({ error: 'businessId parameter and month/year query strings are required' });
       return;
     }
 
-    // Security Check
+    // 2. Security Check: Ensure the user actually owns this business
     const business = await prisma.businessProfile.findFirst({
       where: { id: businessId, userId }
     });
 
     if (!business) {
-      res.status(403).json({ error: 'Forbidden: Business profile not found' });
+      res.status(403).json({ error: 'Forbidden: Business profile not found or unauthorized' });
       return;
     }
 
-    // Calculate date range for the requested month
-    const startDate = new Date(Number(year), Number(month) - 1, 1);
-    const endDate = new Date(Number(year), Number(month), 0, 23, 59, 59);
+    // 3. Safe Date Calculation
+    const startMonth = Number(month) - 1;
+    const startYear = Number(year);
+    
+    if (isNaN(startMonth) || isNaN(startYear)) {
+      res.status(400).json({ error: 'Invalid month or year format' });
+      return;
+    }
+
+    const startDate = new Date(startYear, startMonth, 1);
+    // Setting day to 0 gets the last day of the current month. Adding 999ms captures the full day.
+    const endDate = new Date(startYear, startMonth + 1, 0, 23, 59, 59, 999);
 
     const csvData = await generateGstr1Csv(businessId, startDate, endDate);
 
-    // Set headers to prompt a file download
+    // 4. Set headers to prompt a file download
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="GSTR1_${month}_${year}.csv"`);
     

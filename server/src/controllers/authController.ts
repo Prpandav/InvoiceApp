@@ -1,10 +1,11 @@
 import { Request, Response } from 'express';
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import {prisma} from '../config/database';
-import { config } from '../config/env';
+import { authService } from '../services/authService';
+import { prisma } from '../config/database';
 
-const JWT_SECRET = config.jwtSecret;
+// Interface for requests that pass through your auth middleware
+export interface AuthenticatedRequest extends Request {
+  user?: { userId: string; email: string };
+}
 
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -15,33 +16,16 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-      res.status(400).json({ error: 'User with this email already exists' });
-      return;
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-      },
-    });
-
-    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, {
-      expiresIn: '30d',
-    });
-
+    const result = await authService.registerUser(name, email, password);
+    
     res.status(201).json({
       message: 'User registered successfully',
-      token,
-      user: { id: user.id, name: user.name, email: user.email },
+      ...result
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Register Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    const status = error.statusCode || 500;
+    res.status(status).json({ error: error.message || 'Internal server error' });
   }
 };
 
@@ -54,29 +38,45 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      res.status(401).json({ error: 'Invalid email or password' });
-      return;
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      res.status(401).json({ error: 'Invalid email or password' });
-      return;
-    }
-
-    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, {
-      expiresIn: '30d',
-    });
+    const result = await authService.loginUser(email, password);
 
     res.status(200).json({
       message: 'Login successful',
-      token,
+      ...result
+    });
+  } catch (error: any) {
+    console.error('Login Error:', error);
+    const status = error.statusCode || 500;
+    res.status(status).json({ error: error.message || 'Internal server error' });
+  }
+};
+
+// Auto-login endpoint for when the mobile app is reopened
+export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    const business = await prisma.businessProfile.findFirst({
+      where: { userId: user.id }
+    });
+
+    res.status(200).json({
       user: { id: user.id, name: user.name, email: user.email },
+      business,
     });
   } catch (error) {
-    console.error('Login Error:', error);
+    console.error('Get Me Error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

@@ -21,12 +21,12 @@ export const generateGstr1Csv = async (businessId: string, startDate: Date, endD
     const gstin = txn.party?.gstin || 'URD'; 
     const stateCode = txn.placeOfSupplyStateCode || txn.party?.stateCode || '24';
     
-    // 2. Use the utility function instead of manual math!
-    const taxableValue = paiseToRupees(txn.subtotal);
-    const cgst = paiseToRupees(txn.cgstAmount);
-    const sgst = paiseToRupees(txn.sgstAmount);
-    const igst = paiseToRupees(txn.igstAmount);
-    const grandTotal = paiseToRupees(txn.grandTotal);
+    // Safely parse amounts (fallback to 0 if undefined/null)
+    const taxableValue = paiseToRupees(txn.subtotal || 0);
+    const cgst = paiseToRupees(txn.cgstAmount || 0);
+    const sgst = paiseToRupees(txn.sgstAmount || 0);
+    const igst = paiseToRupees(txn.igstAmount || 0);
+    const grandTotal = paiseToRupees(txn.grandTotal || 0);
 
     csv += `${txn.invoiceNumber || 'DRAFT'},${dateStr},"${customerName}",${gstin},${stateCode},${taxableValue},${cgst},${sgst},${igst},${grandTotal}\n`;
   });

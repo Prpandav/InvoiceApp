@@ -1,13 +1,17 @@
+// server/src/routes/syncRoutes.ts
 import { Router } from 'express';
 import { pushSyncData, pullSyncDataHandler } from '../controllers/syncController';
-import { authenticateToken } from '../middleware/authMiddleware';
+import { authMiddleware } from '../middleware/authMiddleware'; 
 
 const router = Router();
 
-// Protect endpoint with JWT
-router.use(authenticateToken);
+// Protect all sync endpoints with JWT
+router.use(authMiddleware);
 
+// Mobile app posts offline changes here
 router.post('/push', pushSyncData);
-router.get('/pull/:businessId', pullSyncDataHandler); 
+
+// CRITICAL FIX: Removed '/:businessId'. The mobile app sends query parameters (?businessId=123&since=abc)
+router.get('/pull', pullSyncDataHandler); 
 
 export default router;

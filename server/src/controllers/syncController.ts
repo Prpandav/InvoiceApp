@@ -1,9 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
-import { processBatchSync } from '../services/syncService';
-import { pullSyncData } from '../services/syncService';
+import { processBatchSync, pullSyncData } from '../services/syncService';
 import { prisma } from '../config/database';
-
 
 export const pushSyncData = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -12,6 +10,11 @@ export const pushSyncData = async (req: AuthRequest, res: Response): Promise<voi
 
     if (!businessId || !changes) {
       res.status(400).json({ error: 'businessId and changes payload are required' });
+      return;
+    }
+
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
       return;
     }
 
@@ -28,8 +31,9 @@ export const pushSyncData = async (req: AuthRequest, res: Response): Promise<voi
     // Process the batch sync
     const syncedIds = await processBatchSync(businessId, changes);
 
+    // CRITICAL FIX: Mobile app expects `success: true` boolean, not a status string
     res.status(200).json({
-      status: 'SUCCESS',
+      success: true,
       syncedIds,
       serverTimestamp: new Date().toISOString()
     });
@@ -40,14 +44,21 @@ export const pushSyncData = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
-
 export const pullSyncDataHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
-    const { businessId } = req.params;
+    
+    // CRITICAL FIX: Mobile app sends businessId and since as Query Parameters (GET request)
+    const businessId = req.query.businessId as string;
+    const since = req.query.since as string | undefined;
 
     if (!businessId) {
-      res.status(400).json({ error: 'Business ID is required in the URL' });
+      res.status(400).json({ error: 'Business ID is required as a query parameter' });
+      return;
+    }
+
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
       return;
     }
 
@@ -61,11 +72,12 @@ export const pullSyncDataHandler = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
-    // Fetch all data
-    const data = await pullSyncData(businessId);
+    // CRITICAL FIX: Pass the `since` timestamp so we only pull Delta changes, not the whole DB
+    const data = await pullSyncData(businessId, since);
 
+    // CRITICAL FIX: Match the mobile app's SyncPullResponse interface
     res.status(200).json({
-      status: 'SUCCESS',
+      success: true,
       data,
       serverTimestamp: new Date().toISOString()
     });

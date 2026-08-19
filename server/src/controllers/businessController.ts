@@ -2,7 +2,6 @@ import { Response } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { prisma } from '../config/database';
 
-
 export const createBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
@@ -32,14 +31,15 @@ export const createBusinessProfile = async (req: AuthRequest, res: Response): Pr
       },
     });
 
-    res.status(201).json({ message: 'Business profile created successfully', business });
+    // CRITICAL FIX: Return raw object for mobile app context parity
+    res.status(201).json(business);
   } catch (error) {
     console.error('Business Profile Error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 };
 
-export const getBusinessProfiles = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getMyBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
     
@@ -48,13 +48,56 @@ export const getBusinessProfiles = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
-    const businesses = await prisma.businessProfile.findMany({
+    // CRITICAL FIX: Mobile app expects a single object, not an array
+    const business = await prisma.businessProfile.findFirst({
       where: { userId },
     });
 
-    res.status(200).json({ businesses });
+    if (!business) {
+      res.status(404).json({ error: 'No business profile found' });
+      return;
+    }
+
+    res.status(200).json(business);
   } catch (error) {
     console.error('Fetch Business Error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// CRITICAL ADDITION: Required by the mobile app's Settings screen to save updates
+export const updateBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const { id } = req.params;
+
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const data = req.body;
+
+    const updatedBusiness = await prisma.businessProfile.update({
+      where: { id, userId },
+      data: {
+        businessName: data.businessName,
+        phone: data.phone,
+        email: data.email,
+        gstin: data.gstin,
+        stateCode: data.stateCode,
+        upiId: data.upiId,
+        bankName: data.bankName,
+        bankAccountNo: data.bankAccountNo,
+        bankIfsc: data.bankIfsc,
+        address: data.address,
+        invoiceFooterNote: data.invoiceFooterNote,
+      },
+    });
+
+    res.status(200).json(updatedBusiness);
+  } catch (error) {
+    console.error('Update Business Error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

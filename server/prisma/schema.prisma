@@ -9,12 +9,12 @@ generator client {
 }
 
 model User {
-  id           String           @id @default(uuid())
+  id           String            @id @default(uuid())
   name         String
-  email        String           @unique
+  email        String            @unique
   password     String
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @updatedAt @map("updated_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
   businesses   BusinessProfile[]
 
   @@map("users")
@@ -39,9 +39,9 @@ model BusinessProfile {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parties      Party[]
-  products     Product[]
-  transactions Transaction[]
+  parties       Party[]
+  products      Product[]
+  transactions  Transaction[]
   priceLists    PriceList[]
   invoiceSeries InvoiceSeries[]
 
@@ -53,7 +53,7 @@ model Party {
   businessId   String   @map("business_id")
   name         String
   phoneNumber  String?  @map("phone_number")
-  partyType    String   @default("UNREGISTERED") @map("party_type")
+  partyType    String   @default("CUSTOMER") @map("party_type") // Changed default from UNREGISTERED to CUSTOMER for mobile parity
   gstin        String?
   stateCode    String?  @default("24") @map("state_code")
   balance      Int      @default(0) // Stored in paise
@@ -61,9 +61,11 @@ model Party {
   updatedAt    DateTime @default(now()) @map("updated_at")
   isSynced     Int      @default(1) @map("is_synced")
 
-  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business     BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
   transactions Transaction[]
 
+  // CRITICAL: Required for fast Delta Sync pulls
+  @@index([businessId, updatedAt], name: "idx_parties_sync")
   @@map("parties")
 }
 
@@ -82,10 +84,12 @@ model Product {
   updatedAt         DateTime @default(now()) @map("updated_at")
   isSynced          Int      @default(1) @map("is_synced")
 
-  business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  transactionItems TransactionItem[]
-  priceListEntries ProductPriceListEntry[]
+  business          BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  transactionItems  TransactionItem[]
+  priceListEntries  ProductPriceListEntry[]
 
+  // CRITICAL: Required for fast Delta Sync pulls
+  @@index([businessId, updatedAt], name: "idx_products_sync")
   @@map("products")
 }
 
@@ -118,34 +122,39 @@ model Transaction {
   party    Party?          @relation(fields: [partyId], references: [id], onDelete: SetNull)
   items    TransactionItem[]
 
+  // CRITICAL: Required for fast Delta Sync pulls
+  @@index([businessId, updatedAt], name: "idx_transactions_sync")
   @@map("transactions")
 }
 
 model TransactionItem {
-  id              String   @id
-  transactionId   String   @map("transaction_id")
-  productId       String?  @map("product_id")
-  serialNumber    String?  @map("serial_number")
-  warrantyPeriod  String?  @map("warranty_period")
-  quantity        Float
-  unitPrice       Int      @map("unit_price") // Stored in paise
-  discountAmount  Int      @default(0) @map("discount_amount")
-  taxAmount       Int      @map("tax_amount") // Stored in paise
-  total           Int      // Stored in paise
-  updatedAt       DateTime @default(now()) @map("updated_at")
-  isSynced        Int      @default(1) @map("is_synced")
+  id             String   @id
+  transactionId  String   @map("transaction_id")
+  productId      String?  @map("product_id")
+  serialNumber   String?  @map("serial_number")
+  warrantyPeriod String?  @map("warranty_period")
+  quantity       Float
+  unitPrice      Int      @map("unit_price") // Stored in paise
+  discountAmount Int      @default(0) @map("discount_amount")
+  taxAmount      Int      @map("tax_amount") // Stored in paise
+  total          Int      // Stored in paise
+  updatedAt      DateTime @default(now()) @map("updated_at")
+  isSynced       Int      @default(1) @map("is_synced")
 
-  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  product     Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  transaction    Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  product        Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
   warrantyClaims WarrantyClaim[]
+
+  // CRITICAL: Required for fast Delta Sync pulls
+  @@index([transactionId, updatedAt], name: "idx_transaction_items_sync")
   @@map("transaction_items")
 }
 
 model PriceList {
-  id          String   @id
-  businessId  String   @map("business_id")
-  name        String   // e.g., "Retail", "Dealer"
-  isDefault   Int      @default(0) @map("is_default")
+  id         String   @id
+  businessId String   @map("business_id")
+  name       String   // e.g., "Retail", "Dealer"
+  isDefault  Int      @default(0) @map("is_default")
   
   business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
   entries  ProductPriceListEntry[]
@@ -154,10 +163,10 @@ model PriceList {
 }
 
 model ProductPriceListEntry {
-  id          String   @id
-  productId   String   @map("product_id")
-  priceListId String   @map("price_list_id")
-  price       Int      // Stored in paise
+  id          String @id
+  productId   String @map("product_id")
+  priceListId String @map("price_list_id")
+  price       Int    // Stored in paise
 
   priceList PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
   product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -166,11 +175,11 @@ model ProductPriceListEntry {
 }
 
 model InvoiceSeries {
-  id            String   @id
-  businessId    String   @map("business_id")
-  prefix        String   @default("INV")
-  financialYear String   @map("financial_year") // e.g., '26-27'
-  lastNumber    Int      @default(0) @map("last_number")
+  id            String @id
+  businessId    String @map("business_id")
+  prefix        String @default("INV")
+  financialYear String @map("financial_year") // e.g., '26-27'
+  lastNumber    Int    @default(0) @map("last_number")
 
   business BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
 

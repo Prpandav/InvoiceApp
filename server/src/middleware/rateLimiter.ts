@@ -2,6 +2,7 @@
 import rateLimit from 'express-rate-limit';
 
 // General API limiter: 100 requests per 15 minutes per IP
+// NOTE: If deploying to Render/Heroku/AWS, ensure you add `app.set('trust proxy', 1);` in your app.ts
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 100, 

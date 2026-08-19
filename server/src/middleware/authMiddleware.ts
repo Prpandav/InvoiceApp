@@ -6,7 +6,7 @@ export interface AuthRequest extends Request {
   user?: { userId: string; email: string };
 }
 
-export const authenticateToken = (
+export const authMiddleware = (
   req: AuthRequest,
   res: Response,
   next: NextFunction

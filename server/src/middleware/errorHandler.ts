@@ -15,7 +15,7 @@ export const globalErrorHandler = (
   res.status(statusCode).json({
     status: 'error',
     statusCode,
-    message,
+    error: message, // CRITICAL FIX: Changed 'message' to 'error' to match all other controllers
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
   });
 };
