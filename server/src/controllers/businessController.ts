@@ -32,7 +32,7 @@ export const createBusinessProfile = async (req: AuthRequest, res: Response): Pr
     });
 
     // CRITICAL FIX: Return raw object for mobile app context parity
-    res.status(201).json(business);
+    res.status(201).json({business});
   } catch (error) {
     console.error('Business Profile Error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -99,5 +99,20 @@ export const updateBusinessProfile = async (req: AuthRequest, res: Response): Pr
   } catch (error) {
     console.error('Update Business Error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// Fetch all businesses for the authenticated user
+export const getUserBusinesses = async (req: AuthRequest, res: Response) => {
+  try {
+    const businesses = await prisma.businessProfile.findMany({
+      where: { userId: req.user!.userId }, // Uses the ID from the JWT token
+    });
+    
+    // Returns exactly what the mobile app expects: { businesses: [...] }
+    res.status(200).json({ businesses });
+  } catch (error) {
+    console.error('Fetch businesses error:', error);
+    res.status(500).json({ error: 'Failed to fetch businesses' });
   }
 };

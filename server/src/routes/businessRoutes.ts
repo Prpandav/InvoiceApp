@@ -12,8 +12,8 @@ const router = Router();
 router.use(authMiddleware);
 
 // Mobile app routes for business profile
-router.post('/setup', createBusinessProfile);
-router.get('/my', getMyBusinessProfile);
+router.post('/', createBusinessProfile);
+router.get('/', getMyBusinessProfile);
 router.put('/:id', updateBusinessProfile);
 
 export default router;
