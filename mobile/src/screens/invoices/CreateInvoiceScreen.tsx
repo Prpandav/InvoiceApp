@@ -26,16 +26,12 @@ import { Button } from '../../components/common/Button';
 export const CreateInvoiceScreen = ({ navigation }: any) => {
   const { activeBusiness } = useAuth();
 
-  // Master lists loaded from local SQLite
   const [parties, setParties] = useState<Party[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-
-  // Selected customer and item list state
   const [selectedParty, setSelectedParty] = useState<Party | null>(null);
   const [draftItems, setDraftItems] = useState<InvoiceDraftItem[]>([]);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
 
-  // Selector modal states
   const [partyModalVisible, setPartyModalVisible] = useState(false);
   const [productModalVisible, setProductModalVisible] = useState(false);
 
@@ -46,24 +42,24 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     }
   }, [activeBusiness]);
 
-  // Add product from catalog into the invoice draft
   const handleAddProduct = (prod: Product) => {
     setProductModalVisible(false);
 
+    const price = Number(prod.salePrice) || 0;
+    const taxRate = Number(prod.taxRate) || 0;
+
     const existingIndex = draftItems.findIndex((i) => i.productId === prod.id);
     if (existingIndex > -1) {
-      // If item already exists, increment quantity
       const updated = [...draftItems];
       updated[existingIndex].quantity += 1;
       recalcLineItem(updated[existingIndex]);
       setDraftItems(updated);
     } else {
-      // Calculate initial tax for this item
       const taxCalc = calculateItemTax(
-        prod.salePrice,
+        price,
         1,
         0,
-        prod.taxRate,
+        taxRate,
         activeBusiness?.stateCode || '24',
         selectedParty?.stateCode || activeBusiness?.stateCode || '24'
       );
@@ -71,34 +67,37 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
       const newItem: InvoiceDraftItem = {
         productId: prod.id,
         name: prod.name,
-        hsnSacCode: prod.hsnSacCode,
-        unitPricePaise: prod.salePrice,
+        hsnSacCode: prod.hsnSacCode || 'N/A',
+        unitPricePaise: price,
         quantity: 1,
-        taxRate: prod.taxRate,
-        taxAmountPaise: taxCalc.totalTaxPaise,
-        totalPaise: taxCalc.grandTotalPaise,
+        taxRate: taxRate,
+        taxAmountPaise: taxCalc.totalTaxPaise || 0,
+        totalPaise: taxCalc.grandTotalPaise || price,
       };
       setDraftItems([...draftItems, newItem]);
     }
   };
 
-  // Recalculate line totals when quantities change
   const recalcLineItem = (item: InvoiceDraftItem) => {
+    const price = Number(item.unitPricePaise) || 0;
+    const qty = Number(item.quantity) || 1;
+    const taxRate = Number(item.taxRate) || 0;
+
     const taxCalc = calculateItemTax(
-      item.unitPricePaise,
-      item.quantity,
+      price,
+      qty,
       0,
-      item.taxRate,
+      taxRate,
       activeBusiness?.stateCode || '24',
       selectedParty?.stateCode || activeBusiness?.stateCode || '24'
     );
-    item.taxAmountPaise = taxCalc.totalTaxPaise;
-    item.totalPaise = taxCalc.grandTotalPaise;
+    item.taxAmountPaise = taxCalc.totalTaxPaise || 0;
+    item.totalPaise = taxCalc.grandTotalPaise || price * qty;
   };
 
   const updateQuantity = (idx: number, delta: number) => {
     const updated = [...draftItems];
-    const newQty = updated[idx].quantity + delta;
+    const newQty = (updated[idx].quantity || 0) + delta;
     if (newQty <= 0) {
       updated.splice(idx, 1);
     } else {
@@ -108,7 +107,6 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     setDraftItems(updated);
   };
 
-  // Summarize bill totals across all line items
   const totals = useMemo(() => {
     let subtotal = 0;
     let cgst = 0;
@@ -116,34 +114,44 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     let igst = 0;
     let grand = 0;
 
-    const isInterState =
+    const isInterState = Boolean(
       selectedParty?.stateCode &&
       activeBusiness?.stateCode &&
-      selectedParty.stateCode !== activeBusiness.stateCode;
+      selectedParty.stateCode !== activeBusiness.stateCode
+    );
 
     draftItems.forEach((i) => {
+      const price = Number(i.unitPricePaise) || 0;
+      const qty = Number(i.quantity) || 1;
+      const taxRate = Number(i.taxRate) || 0;
+
       const lineTax = calculateItemTax(
-        i.unitPricePaise,
-        i.quantity,
+        price,
+        qty,
         0,
-        i.taxRate,
+        taxRate,
         activeBusiness?.stateCode || '24',
         selectedParty?.stateCode || '24'
       );
-      subtotal += lineTax.taxableBasePaise;
+      subtotal += lineTax.taxableBasePaise || 0;
       if (isInterState) {
-        igst += lineTax.igstPaise;
+        igst += lineTax.igstPaise || 0;
       } else {
-        cgst += lineTax.cgstPaise;
-        sgst += lineTax.sgstPaise;
+        cgst += lineTax.cgstPaise || 0;
+        sgst += lineTax.sgstPaise || 0;
       }
-      grand += lineTax.grandTotalPaise;
+      grand += lineTax.grandTotalPaise || price * qty;
     });
 
-    return { subtotal, cgst, sgst, igst, grand };
+    return {
+      subtotal: Math.round(subtotal) || 0,
+      cgst: Math.round(cgst) || 0,
+      sgst: Math.round(sgst) || 0,
+      igst: Math.round(igst) || 0,
+      grand: Math.round(grand) || 0,
+    };
   }, [draftItems, selectedParty, activeBusiness]);
 
-  // Commit invoice to SQLite database
   const handleSaveInvoice = () => {
     if (draftItems.length === 0) {
       Alert.alert('Empty Bill', 'Please add at least one product.');
@@ -163,32 +171,33 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
           partyId: selectedParty?.id || null,
           placeOfSupplyStateCode: selectedParty?.stateCode || activeBusiness.stateCode || '24',
           date: now,
-          subtotal: totals.subtotal,
+          subtotal: totals.subtotal || 0,
           discountAmount: 0,
-          cgstAmount: totals.cgst,
-          sgstAmount: totals.sgst,
-          igstAmount: totals.igst,
+          cgstAmount: totals.cgst || 0,
+          sgstAmount: totals.sgst || 0,
+          igstAmount: totals.igst || 0,
           roundOffAmount: 0,
-          grandTotal: totals.grand,
-          paidAmount: paymentMode === 'CREDIT' ? 0 : totals.grand,
+          grandTotal: totals.grand || 0,
+          paidAmount: paymentMode === 'CREDIT' ? 0 : totals.grand || 0,
           paymentMode,
           status: paymentMode === 'CREDIT' ? 'UNPAID' : 'PAID',
           isVoided: 0,
         },
         draftItems.map((d) => ({
           productId: d.productId,
-          quantity: d.quantity,
-          unitPrice: d.unitPricePaise,
+          serialNumber: d.serialNumber || null,
+          warrantyPeriod: d.warrantyPeriod || null,
+          quantity: Number(d.quantity) || 1,
+          unitPrice: Number(d.unitPricePaise) || 0,
           discountAmount: 0,
-          taxAmount: d.taxAmountPaise,
-          total: d.totalPaise,
+          taxAmount: Number(d.taxAmountPaise) || 0,
+          total: Number(d.totalPaise) || 0,
         }))
       );
 
-      // Navigate directly to the details/print view
       navigation.replace('InvoiceDetail', { transactionId: createdId });
     } catch (err) {
-      console.error(err);
+      console.error('Invoice commit error:', err);
       Alert.alert('Error', 'Could not record invoice.');
     }
   };

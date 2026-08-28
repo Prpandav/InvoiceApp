@@ -6,9 +6,8 @@ import { productDao } from './productDao';
 import { partyDao } from './partyDao';
 
 export const transactionDao = {
-  // Fetch all transactions sorted by newest first
   getAll: (businessId: string): Transaction[] => {
-    return db.getAllSync<Transaction>(
+    const rows = db.getAllSync<any>(
       `SELECT t.*, p.name as partyName 
        FROM transactions t 
        LEFT JOIN parties p ON t.party_id = p.id 
@@ -16,9 +15,34 @@ export const transactionDao = {
        ORDER BY t.date DESC`,
       [businessId]
     );
+
+    return rows.map((txn: any) => ({
+      id: txn.id,
+      businessId: txn.business_id,
+      transactionType: txn.transaction_type,
+      invoiceNumber: txn.invoice_number,
+      referenceTransactionId: txn.reference_transaction_id,
+      partyId: txn.party_id,
+      partyName: txn.partyName,
+      placeOfSupplyStateCode: txn.place_of_supply_state_code,
+      date: txn.date,
+      subtotal: Number(txn.subtotal) || 0,
+      discountAmount: Number(txn.discount_amount) || 0,
+      cgstAmount: Number(txn.cgst_amount) || 0,
+      sgstAmount: Number(txn.sgst_amount) || 0,
+      igstAmount: Number(txn.igst_amount) || 0,
+      roundOffAmount: Number(txn.round_off_amount) || 0,
+      grandTotal: Number(txn.grand_total) || 0,
+      paidAmount: Number(txn.paid_amount) || 0,
+      paymentMode: txn.payment_mode,
+      status: txn.status,
+      isVoided: txn.is_voided,
+      voidReason: txn.void_reason,
+      updatedAt: txn.updated_at,
+      isSynced: txn.is_synced,
+    }));
   },
 
-  // Fetch single transaction with all child line items
   getByIdWithItems: (id: string): { transaction: Transaction; items: TransactionItem[] } | null => {
     const txn = db.getFirstSync<any>(
       `SELECT t.*, p.name as partyName, p.phone_number as partyPhone, p.gstin as partyGstin, p.address as partyAddress
@@ -48,14 +72,14 @@ export const transactionDao = {
       partyName: txn.partyName,
       placeOfSupplyStateCode: txn.place_of_supply_state_code,
       date: txn.date,
-      subtotal: txn.subtotal,
-      discountAmount: txn.discount_amount,
-      cgstAmount: txn.cgst_amount,
-      sgstAmount: txn.sgst_amount,
-      igstAmount: txn.igst_amount,
-      roundOffAmount: txn.round_off_amount,
-      grandTotal: txn.grand_total,
-      paidAmount: txn.paid_amount,
+      subtotal: Number(txn.subtotal) || 0,
+      discountAmount: Number(txn.discount_amount) || 0,
+      cgstAmount: Number(txn.cgst_amount) || 0,
+      sgstAmount: Number(txn.sgst_amount) || 0,
+      igstAmount: Number(txn.igst_amount) || 0,
+      roundOffAmount: Number(txn.round_off_amount) || 0,
+      grandTotal: Number(txn.grand_total) || 0,
+      paidAmount: Number(txn.paid_amount) || 0,
       paymentMode: txn.payment_mode,
       status: txn.status,
       isVoided: txn.is_voided,
@@ -72,11 +96,11 @@ export const transactionDao = {
       hsnSacCode: item.hsnSacCode || 'N/A',
       serialNumber: item.serial_number,
       warrantyPeriod: item.warranty_period,
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      discountAmount: item.discount_amount,
-      taxAmount: item.tax_amount,
-      total: item.total,
+      quantity: Number(item.quantity) || 0,
+      unitPrice: Number(item.unit_price) || 0,
+      discountAmount: Number(item.discount_amount) || 0,
+      taxAmount: Number(item.tax_amount) || 0,
+      total: Number(item.total) || 0,
       updatedAt: item.updated_at,
       isSynced: item.is_synced,
     }));
@@ -84,13 +108,21 @@ export const transactionDao = {
     return { transaction: formattedTxn, items: formattedItems };
   },
 
-  // Save new invoice and deduct stock atomically
   createSaleInvoice: (
     txn: Omit<Transaction, 'id' | 'isSynced' | 'updatedAt'>,
     items: Omit<TransactionItem, 'id' | 'transactionId' | 'isSynced' | 'updatedAt'>[]
   ): string => {
     const transactionId = Crypto.randomUUID();
     const now = getCurrentISODate();
+
+    const subtotal = Number(txn.subtotal) || 0;
+    const discountAmount = Number(txn.discountAmount) || 0;
+    const cgstAmount = Number(txn.cgstAmount) || 0;
+    const sgstAmount = Number(txn.sgstAmount) || 0;
+    const igstAmount = Number(txn.igstAmount) || 0;
+    const roundOffAmount = Number(txn.roundOffAmount) || 0;
+    const grandTotal = Number(txn.grandTotal) || 0;
+    const paidAmount = Number(txn.paidAmount) || 0;
 
     try {
       db.execSync('BEGIN TRANSACTION;');
@@ -105,21 +137,21 @@ export const transactionDao = {
         [
           transactionId,
           txn.businessId,
-          txn.transactionType,
+          txn.transactionType || 'SALE',
           txn.invoiceNumber || null,
           txn.partyId || null,
           txn.placeOfSupplyStateCode || null,
-          txn.date,
-          txn.subtotal,
-          txn.discountAmount,
-          txn.cgstAmount,
-          txn.sgstAmount,
-          txn.igstAmount,
-          txn.roundOffAmount,
-          txn.grandTotal,
-          txn.paidAmount,
-          txn.paymentMode,
-          txn.status,
+          txn.date || now,
+          subtotal,
+          discountAmount,
+          cgstAmount,
+          sgstAmount,
+          igstAmount,
+          roundOffAmount,
+          grandTotal,
+          paidAmount,
+          txn.paymentMode || 'CASH',
+          txn.status || 'PAID',
           now,
         ]
       );
@@ -127,6 +159,12 @@ export const transactionDao = {
       // 2. Insert line items and adjust inventory stock
       for (const item of items) {
         const itemId = Crypto.randomUUID();
+        const quantity = Number(item.quantity) || 1;
+        const unitPrice = Number(item.unitPrice) || 0;
+        const itemDiscount = Number(item.discountAmount) || 0;
+        const itemTax = Number(item.taxAmount) || 0;
+        const itemTotal = Number(item.total) || 0;
+
         db.runSync(
           `INSERT INTO transaction_items (
             id, transaction_id, product_id, serial_number, warranty_period, quantity, unit_price,
@@ -138,23 +176,23 @@ export const transactionDao = {
             item.productId || null,
             item.serialNumber || null,
             item.warrantyPeriod || null,
-            item.quantity,
-            item.unitPrice,
-            item.discountAmount,
-            item.taxAmount,
-            item.total,
+            quantity,
+            unitPrice,
+            itemDiscount,
+            itemTax,
+            itemTotal,
             now,
           ]
         );
 
         if (item.productId && txn.transactionType === 'SALE') {
-          productDao.deductStock(item.productId, item.quantity);
+          productDao.deductStock(item.productId, quantity);
         }
       }
 
       // 3. Update customer ledger balance if credit sale
       if (txn.partyId && txn.paymentMode === 'CREDIT') {
-        const remainingBalance = txn.grandTotal - txn.paidAmount;
+        const remainingBalance = grandTotal - paidAmount;
         if (remainingBalance > 0) {
           partyDao.updateBalance(txn.partyId, remainingBalance, true);
         }
@@ -164,7 +202,7 @@ export const transactionDao = {
       return transactionId;
     } catch (error) {
       db.execSync('ROLLBACK;');
-      console.error('Failed to create invoice:', error);
+      console.error('Failed to create invoice in transactionDao:', error);
       throw error;
     }
   },
