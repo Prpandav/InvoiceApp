@@ -238,7 +238,7 @@ export const transactionDao = {
       }
 
       // If credit sale, update party ledger balance
-      if (txn.partyId && txn.paymentMode === 'CREDIT') {
+      if (txn.partyId) {
         const remainingBalance = grandTotal - paidAmount;
         if (remainingBalance > 0) {
           partyDao.updateBalance(txn.partyId, remainingBalance, true);

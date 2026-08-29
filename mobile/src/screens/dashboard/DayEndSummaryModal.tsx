@@ -1,133 +1,318 @@
 import React, { useMemo } from 'react';
-import { View, Text, Modal, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  Modal,
+  TouchableOpacity,
+  ScrollView,
+  Share,
+  Alert,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/AuthContext';
 import { db } from '../../database/sqlite';
-import { useAuth } from '../../hooks/useAuth';
 import { formatRupees } from '../../utils/currency';
 import { formatDisplayDate } from '../../utils/dates';
 import { Button } from '../../components/common/Button';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
 
-interface DayEndSummaryModalProps {
+interface Props {
   visible: boolean;
   onClose: () => void;
 }
 
-export const DayEndSummaryModal: React.FC<DayEndSummaryModalProps> = ({ visible, onClose }) => {
+export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
   const { activeBusiness } = useAuth();
   const todayIso = new Date().toISOString().split('T')[0];
 
-  // Aggregate all payment modes and expenses for the current day
+  // Compute all metrics atomically from local SQLite
   const summary = useMemo(() => {
-    if (!activeBusiness?.id) return { cashSales: 0, upiSales: 0, creditSales: 0, expenses: 0, totalSales: 0, netCashInHand: 0 };
+    if (!activeBusiness?.id || !visible) {
+      return {
+        grossSales: 0,
+        billsCount: 0,
+        cashInflow: 0,
+        upiInflow: 0,
+        otherInflow: 0,
+        totalCollected: 0,
+        newUdharGiven: 0,
+        udharRecovered: 0,
+        cashExpenses: 0,
+        totalExpenses: 0,
+        netCashInDrawer: 0,
+      };
+    }
 
-    // Query sales grouped by payment mode
-    const sales = db.getAllSync<any>(
-      `SELECT payment_mode, SUM(grand_total) as total 
+    const bId = activeBusiness.id;
+    const dateParam = `${todayIso}%`;
+
+    // 1. Gross Sales Revenue & Count
+    const salesRow = db.getFirstSync<{ total: number; count: number }>(
+      `SELECT SUM(grand_total) as total, COUNT(id) as count 
        FROM transactions 
-       WHERE business_id = ? AND transaction_type = 'SALE' AND is_voided = 0 AND date LIKE ?
-       GROUP BY payment_mode`,
-      [activeBusiness.id, `${todayIso}%`]
+       WHERE business_id = ? AND transaction_type = 'SALE' AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
     );
+    const grossSales = Number(salesRow?.total) || 0;
+    const billsCount = Number(salesRow?.count) || 0;
 
-    let cashSales = 0;
-    let upiSales = 0;
-    let creditSales = 0;
-
-    sales.forEach((s: any) => {
-      if (s.payment_mode === 'CASH') cashSales += s.total;
-      else if (s.payment_mode === 'UPI') upiSales += s.total;
-      else if (s.payment_mode === 'CREDIT') creditSales += s.total;
-    });
-
-    // Query daily expenses
-    const expRow = db.getFirstSync<any>(
-      `SELECT SUM(grand_total) as total FROM transactions 
-       WHERE business_id = ? AND transaction_type = 'EXPENSE' AND is_voided = 0 AND date LIKE ?`,
-      [activeBusiness.id, `${todayIso}%`]
+    // 2. Cash Inflows (Cash Sales + Cash Udhar Recoveries)
+    const cashRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(paid_amount) as total 
+       FROM transactions 
+       WHERE business_id = ? AND payment_mode = 'CASH' 
+         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
+         AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
     );
-    const expenses = expRow?.total || 0;
-    const totalSales = cashSales + upiSales + creditSales;
-    const netCashInHand = Math.max(0, cashSales - expenses);
+    const cashInflow = Number(cashRow?.total) || 0;
 
-    return { cashSales, upiSales, creditSales, expenses, totalSales, netCashInHand };
-  }, [activeBusiness, todayIso, visible]);
+    // 3. UPI / Digital Inflows
+    const upiRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(paid_amount) as total 
+       FROM transactions 
+       WHERE business_id = ? AND payment_mode = 'UPI' 
+         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
+         AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const upiInflow = Number(upiRow?.total) || 0;
 
-  // Generate and export Day-End report
-  const handleShareReport = async () => {
+    // 4. Other Digital Inflows (Card, Bank Transfer)
+    const otherRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(paid_amount) as total 
+       FROM transactions 
+       WHERE business_id = ? AND payment_mode IN ('CARD', 'BANK_TRANSFER') 
+         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
+         AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const otherInflow = Number(otherRow?.total) || 0;
+
+    // 5. New Udhar Given Today (Unpaid balance on today's bills)
+    const udharGivenRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(grand_total - paid_amount) as total 
+       FROM transactions 
+       WHERE business_id = ? AND transaction_type = 'SALE' 
+         AND grand_total > paid_amount AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const newUdharGiven = Number(udharGivenRow?.total) || 0;
+
+    // 6. Old Udhar Collected Today
+    const udharRecRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(paid_amount) as total 
+       FROM transactions 
+       WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' 
+         AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const udharRecovered = Number(udharRecRow?.total) || 0;
+
+    // 7. Cash Expenses (Outflow from cash register)
+    const cashExpRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(grand_total) as total 
+       FROM transactions 
+       WHERE business_id = ? AND payment_mode = 'CASH' 
+         AND transaction_type = 'EXPENSE' AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const cashExpenses = Number(cashExpRow?.total) || 0;
+
+    // 8. Total Expenses Across All Modes
+    const totalExpRow = db.getFirstSync<{ total: number }>(
+      `SELECT SUM(grand_total) as total 
+       FROM transactions 
+       WHERE business_id = ? AND transaction_type = 'EXPENSE' 
+         AND is_voided = 0 AND date LIKE ?`,
+      [bId, dateParam]
+    );
+    const totalExpenses = Number(totalExpRow?.total) || 0;
+
+    // Net Calculations
+    const totalCollected = cashInflow + upiInflow + otherInflow;
+    const netCashInDrawer = cashInflow - cashExpenses;
+
+    return {
+      grossSales,
+      billsCount,
+      cashInflow,
+      upiInflow,
+      otherInflow,
+      totalCollected,
+      newUdharGiven,
+      udharRecovered,
+      cashExpenses,
+      totalExpenses,
+      netCashInDrawer,
+    };
+  }, [activeBusiness, visible, todayIso]);
+
+  // Share Daily Summary via WhatsApp / SMS
+  const handleShareSummary = async () => {
     try {
-      const html = `
-        <html>
-        <body style="font-family: sans-serif; padding: 20px; color: #0f172a;">
-          <h2 style="margin: 0; color: #1e3a8a;">${activeBusiness?.businessName}</h2>
-          <h3>DAY-END REGISTER SUMMARY (Z-REPORT)</h3>
-          <div>Date: ${formatDisplayDate(new Date().toISOString())}</div>
-          <hr/>
-          <p><strong>Total Gross Sales:</strong> ${formatRupees(summary.totalSales)}</p>
-          <p>Cash Collections: ${formatRupees(summary.cashSales)}</p>
-          <p>UPI Collections: ${formatRupees(summary.upiSales)}</p>
-          <p>Credit / Udhar Sales: ${formatRupees(summary.creditSales)}</p>
-          <p>Daily Shop Expenses: -${formatRupees(summary.expenses)}</p>
-          <hr/>
-          <h3>Net Cash in Drawer: ${formatRupees(summary.netCashInHand)}</h3>
-        </body>
-        </html>
-      `;
-      const { uri } = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: '.pdf' });
-      }
-    } catch (e) {
-      Alert.alert('Error', 'Could not generate day-end statement.');
+      const message = `📊 *DAY-END SUMMARY REPORT*
+🏢 *${activeBusiness?.businessName || 'Store'}*
+📅 Date: ${formatDisplayDate(new Date().toISOString())}
+───────────────────────
+💰 *Total Billed Sales:* ${formatRupees(summary.grossSales)} (${summary.billsCount} Bills)
+💵 *Actual Collected:* ${formatRupees(summary.totalCollected)}
+   • Cash Inflow: ${formatRupees(summary.cashInflow)}
+   • UPI / Online: ${formatRupees(summary.upiInflow)}
+   • Card / Bank: ${formatRupees(summary.otherInflow)}
+───────────────────────
+🤝 *Udhar Movement:*
+   • New Udhar Given: ${formatRupees(summary.newUdharGiven)}
+   • Old Udhar Recovered: ${formatRupees(summary.udharRecovered)}
+───────────────────────
+📉 *Expenses (Cash Out):* -${formatRupees(summary.totalExpenses)}
+───────────────────────
+🏦 *EXPECTED CASH IN DRAWER:*
+👉 *${formatRupees(summary.netCashInDrawer)}*`;
+
+      await Share.share({ message });
+    } catch (error) {
+      Alert.alert('Share Error', 'Could not share summary.');
     }
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View className="flex-1 justify-end bg-black/50">
-        <View className="bg-white p-6 rounded-t-3xl max-h-[85%]">
+      <View className="flex-1 justify-end bg-black/60">
+        <View className="bg-slate-50 rounded-t-3xl max-h-[90%] p-5 shadow-2xl">
           {/* Header */}
-          <View className="flex-row justify-between items-center mb-4">
+          <View className="flex-row justify-between items-center pb-3 border-b border-slate-200">
             <View>
-              <Text className="text-lg font-bold text-ink-primary">Day-End Register Summary</Text>
-              <Text className="text-xs text-ink-secondary">{formatDisplayDate(new Date().toISOString())}</Text>
+              <Text className="text-xl font-black text-slate-900 tracking-tight">
+                Day-End Z-Report
+              </Text>
+              <Text className="text-xs font-semibold text-slate-500">
+                {formatDisplayDate(new Date().toISOString())} • Daily Reconciliation
+              </Text>
             </View>
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close-circle" size={24} color="#64748b" />
+            <TouchableOpacity onPress={onClose} className="p-1">
+              <Ionicons name="close-circle" size={26} color="#94a3b8" />
             </TouchableOpacity>
           </View>
 
-          <ScrollView className="mb-4">
-            {/* Net Cash Card */}
-            <View className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl mb-4">
-              <Text className="text-xs font-bold text-emerald-800 uppercase">Estimated Cash in Drawer</Text>
-              <Text className="text-2xl font-bold text-emerald-700 mt-1">{formatRupees(summary.netCashInHand)}</Text>
-              <Text className="text-xs text-emerald-600 mt-0.5">Total Cash sales minus today's expenses</Text>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 14 }}>
+            {/* Net Cash In Drawer Hero Card */}
+            <View className="bg-emerald-700 rounded-2xl p-4 shadow-md mb-4">
+              <Text className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">
+                Expected Physical Cash in Drawer
+              </Text>
+              <Text className="text-3xl font-black text-white mt-1">
+                {formatRupees(summary.netCashInDrawer)}
+              </Text>
+              <Text className="text-[11px] text-emerald-200 mt-1">
+                Cash Sales + Cash Udhar Collected - Cash Expenses
+              </Text>
             </View>
 
-            {/* Metrics Breakdown */}
-            <View className="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4">
-              <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-ink-secondary">Cash Inflow</Text>
-                <Text className="text-sm font-bold text-ink-primary">{formatRupees(summary.cashSales)}</Text>
+            {/* Sales & Billing Breakdown */}
+            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                Billed Sales Summary
+              </Text>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">Total Billed Revenue</Text>
+                <Text className="text-sm font-black text-slate-900">
+                  {formatRupees(summary.grossSales)}
+                </Text>
               </View>
               <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-ink-secondary">UPI Digital Payments</Text>
-                <Text className="text-sm font-bold text-ink-primary">{formatRupees(summary.upiSales)}</Text>
+                <Text className="text-sm text-slate-600">Total Invoices Created</Text>
+                <Text className="text-sm font-bold text-slate-900">
+                  {summary.billsCount}
+                </Text>
+              </View>
+            </View>
+
+            {/* Inflows / Collection Breakdown */}
+            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                Payment Inflow (Money Received)
+              </Text>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">Cash Received</Text>
+                <Text className="text-sm font-bold text-emerald-700">
+                  {formatRupees(summary.cashInflow)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">UPI / QR Codes</Text>
+                <Text className="text-sm font-bold text-blue-700">
+                  {formatRupees(summary.upiInflow)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">Card / Bank Transfers</Text>
+                <Text className="text-sm font-bold text-indigo-700">
+                  {formatRupees(summary.otherInflow)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between pt-2">
+                <Text className="text-sm font-black text-slate-900">Total Inflow Collected</Text>
+                <Text className="text-base font-black text-emerald-700">
+                  {formatRupees(summary.totalCollected)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Udhar (Credit) Movement */}
+            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                Udhar (Credit) Activity
+              </Text>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">New Credit Given Today</Text>
+                <Text className="text-sm font-bold text-rose-600">
+                  + {formatRupees(summary.newUdharGiven)}
+                </Text>
               </View>
               <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-ink-secondary">Credit / Udhar Given</Text>
-                <Text className="text-sm font-bold text-amber-600">{formatRupees(summary.creditSales)}</Text>
+                <Text className="text-sm text-slate-600">Old Udhar Collected Today</Text>
+                <Text className="text-sm font-bold text-emerald-700">
+                  - {formatRupees(summary.udharRecovered)}
+                </Text>
               </View>
-              <View className="flex-row justify-between py-1.5 border-t border-slate-200 mt-1 pt-2">
-                <Text className="text-sm text-danger">Shop Expenses Deducted</Text>
-                <Text className="text-sm font-bold text-danger">-{formatRupees(summary.expenses)}</Text>
+            </View>
+
+            {/* Outflows / Expenses */}
+            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-5 shadow-xs">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                Expenses (Cash Out)
+              </Text>
+              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
+                <Text className="text-sm text-slate-600">Cash Expenses</Text>
+                <Text className="text-sm font-bold text-rose-600">
+                  - {formatRupees(summary.cashExpenses)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between py-1.5">
+                <Text className="text-sm text-slate-600">Total Expenses (All Modes)</Text>
+                <Text className="text-sm font-black text-rose-700">
+                  - {formatRupees(summary.totalExpenses)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Action Buttons */}
+            <View className="flex-row space-x-2">
+              <TouchableOpacity
+                onPress={handleShareSummary}
+                className="flex-1 mr-2 bg-slate-900 py-3.5 rounded-xl flex-row justify-center items-center active:bg-slate-800"
+              >
+                <Ionicons name="share-social-outline" size={18} color="#fff" />
+                <Text className="text-white font-bold text-xs ml-1.5 uppercase tracking-wide">
+                  Share Report
+                </Text>
+              </TouchableOpacity>
+
+              <View className="flex-1 ml-2">
+                <Button title="Close" onPress={onClose} />
               </View>
             </View>
           </ScrollView>
-
-          <Button title="Share / Print Day Summary" onPress={handleShareReport} />
         </View>
       </View>
     </Modal>

@@ -8,13 +8,14 @@ import {
   Modal,
   FlatList,
   Alert,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../../hooks/useAuth';
+import { useAuth } from '../../context/AuthContext';
 import { partyDao } from '../../database/dao/partyDao';
 import { productDao } from '../../database/dao/productDao';
 import { transactionDao } from '../../database/dao/transactionDao';
-import { Party, Product, PaymentMode } from '../../types/models';
+import { Party, Product, PaymentMode, TransactionStatus } from '../../types/models';
 import { calculateItemTax } from '../../utils/taxCalculator';
 import { getCurrentISODate } from '../../utils/dates';
 import { formatRupees } from '../../utils/currency';
@@ -31,6 +32,9 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
   const [selectedParty, setSelectedParty] = useState<Party | null>(null);
   const [draftItems, setDraftItems] = useState<InvoiceDraftItem[]>([]);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
+
+  // Partial Payment State
+  const [paidInput, setPaidInput] = useState('');
 
   const [partyModalVisible, setPartyModalVisible] = useState(false);
   const [productModalVisible, setProductModalVisible] = useState(false);
@@ -49,11 +53,11 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     const taxRate = Number(prod.taxRate) || 0;
 
     const existingIndex = draftItems.findIndex((i) => i.productId === prod.id);
+    let newDrafts;
     if (existingIndex > -1) {
-      const updated = [...draftItems];
-      updated[existingIndex].quantity += 1;
-      recalcLineItem(updated[existingIndex]);
-      setDraftItems(updated);
+      newDrafts = [...draftItems];
+      newDrafts[existingIndex].quantity += 1;
+      recalcLineItem(newDrafts[existingIndex]);
     } else {
       const taxCalc = calculateItemTax(
         price,
@@ -74,8 +78,10 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
         taxAmountPaise: taxCalc.totalTaxPaise || 0,
         totalPaise: taxCalc.grandTotalPaise || price,
       };
-      setDraftItems([...draftItems, newItem]);
+      newDrafts = [...draftItems, newItem];
     }
+    setDraftItems(newDrafts);
+    updateDefaultPaid(newDrafts);
   };
 
   const recalcLineItem = (item: InvoiceDraftItem) => {
@@ -105,6 +111,7 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
       recalcLineItem(updated[idx]);
     }
     setDraftItems(updated);
+    updateDefaultPaid(updated);
   };
 
   const totals = useMemo(() => {
@@ -152,12 +159,46 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     };
   }, [draftItems, selectedParty, activeBusiness]);
 
+  // Automatically update default paid input when grand total changes
+  const updateDefaultPaid = (items: InvoiceDraftItem[]) => {
+    // Calculate temp grand total
+    let grand = 0;
+    items.forEach((i) => {
+      const taxCalc = calculateItemTax(
+        i.unitPricePaise,
+        i.quantity,
+        0,
+        i.taxRate,
+        activeBusiness?.stateCode || '24',
+        selectedParty?.stateCode || '24'
+      );
+      grand += taxCalc.grandTotalPaise || i.unitPricePaise * i.quantity;
+    });
+    setPaidInput((grand / 100).toString());
+  };
+
   const handleSaveInvoice = () => {
     if (draftItems.length === 0) {
       Alert.alert('Empty Bill', 'Please add at least one product.');
       return;
     }
     if (!activeBusiness?.id) return;
+
+    const enteredPaidRupees = parseFloat(paidInput);
+    const paidAmountPaise = isNaN(enteredPaidRupees) ? totals.grand : Math.round(enteredPaidRupees * 100);
+
+    if (paidAmountPaise > totals.grand) {
+      Alert.alert('Invalid Amount', `Paid amount cannot exceed grand total (${formatRupees(totals.grand)}).`);
+      return;
+    }
+
+    // Determine status based on paid amount vs grand total
+    let status: TransactionStatus = 'PAID';
+    if (paidAmountPaise === 0) {
+      status = 'UNPAID';
+    } else if (paidAmountPaise < totals.grand) {
+      status = 'PARTIAL';
+    }
 
     try {
       const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
@@ -178,9 +219,9 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
           igstAmount: totals.igst || 0,
           roundOffAmount: 0,
           grandTotal: totals.grand || 0,
-          paidAmount: paymentMode === 'CREDIT' ? 0 : totals.grand || 0,
+          paidAmount: paidAmountPaise,
           paymentMode,
-          status: paymentMode === 'CREDIT' ? 'UNPAID' : 'PAID',
+          status,
           isVoided: 0,
         },
         draftItems.map((d) => ({
@@ -270,6 +311,24 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
         {draftItems.length > 0 && (
           <>
             <PaymentSelector selectedMode={paymentMode} onSelectMode={setPaymentMode} />
+
+            {/* Partial / Down-Payment Input */}
+            <View className="bg-white p-4 rounded-xl border border-slate-200 mb-4">
+              <Text className="text-xs font-bold text-ink-secondary uppercase mb-1">
+                Amount Paid Now (₹)
+              </Text>
+              <TextInput
+                value={paidInput}
+                onChangeText={setPaidInput}
+                keyboardType="numeric"
+                placeholder="0.00"
+                className="border border-slate-300 rounded-xl p-3 text-base font-bold text-ink-primary bg-slate-50"
+              />
+              <Text className="text-[11px] text-ink-secondary mt-1">
+                Leave equal to grand total for full payment, or set to 0 for full Udhar.
+              </Text>
+            </View>
+
             <TaxSummaryCard
               subtotalPaise={totals.subtotal}
               cgstPaise={totals.cgst}
@@ -346,7 +405,7 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
                       Stock: {item.stockQuantity} | Tax: {item.taxRate}%
                     </Text>
                   </View>
-                  <Text className="font-bold text-brand-600">{formatRupees(item.salePrice)}</Text>
+                  <Text className="text-xs font-bold text-brand-600">{formatRupees(item.salePrice)}</Text>
                 </TouchableOpacity>
               )}
             />
