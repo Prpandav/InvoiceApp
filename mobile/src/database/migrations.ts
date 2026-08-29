@@ -34,7 +34,7 @@ export const migrations: { version: number; up: (db: SQLite.SQLiteDatabase) => v
           business_id TEXT,
           name TEXT NOT NULL,
           phone_number TEXT,
-          party_type TEXT CHECK (party_type IN ('CUSTOMER', 'SUPPLIER', 'BOTH')),
+          party_type TEXT DEFAULT 'CUSTOMER',
           gstin TEXT DEFAULT NULL,
           state_code TEXT DEFAULT '24',
           balance INTEGER DEFAULT 0,
@@ -68,7 +68,7 @@ export const migrations: { version: number; up: (db: SQLite.SQLiteDatabase) => v
         CREATE TABLE IF NOT EXISTS transactions (
           id TEXT PRIMARY KEY,
           business_id TEXT,
-          transaction_type TEXT CHECK (transaction_type IN ('SALE', 'PURCHASE', 'EXPENSE', 'CREDIT_NOTE', 'DEBIT_NOTE', 'ESTIMATE')),
+          transaction_type TEXT,
           invoice_number TEXT,
           reference_transaction_id TEXT,
           party_id TEXT,
@@ -82,8 +82,8 @@ export const migrations: { version: number; up: (db: SQLite.SQLiteDatabase) => v
           round_off_amount INTEGER DEFAULT 0,
           grand_total INTEGER NOT NULL,
           paid_amount INTEGER DEFAULT 0,
-          payment_mode TEXT CHECK (payment_mode IN ('CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'CREDIT')),
-          status TEXT DEFAULT 'UNPAID' CHECK (status IN ('PAID', 'UNPAID', 'PARTIAL')),
+          payment_mode TEXT,
+          status TEXT DEFAULT 'UNPAID',
           is_voided INTEGER DEFAULT 0,
           void_reason TEXT,
           idempotency_key TEXT UNIQUE,
@@ -111,6 +111,47 @@ export const migrations: { version: number; up: (db: SQLite.SQLiteDatabase) => v
       `);
     },
   },
+  {
+    version: 2,
+    up: (db) => {
+      // Migration to safely remove the rigid CHECK constraint on transaction_type and support PAYMENT_IN / PAYMENT_OUT
+      db.execSync(`
+        PRAGMA foreign_keys = OFF;
+
+        CREATE TABLE IF NOT EXISTS transactions_new (
+          id TEXT PRIMARY KEY,
+          business_id TEXT,
+          transaction_type TEXT,
+          invoice_number TEXT,
+          reference_transaction_id TEXT,
+          party_id TEXT,
+          place_of_supply_state_code TEXT,
+          date DATETIME DEFAULT CURRENT_TIMESTAMP,
+          subtotal INTEGER NOT NULL,
+          discount_amount INTEGER DEFAULT 0,
+          cgst_amount INTEGER DEFAULT 0,
+          sgst_amount INTEGER DEFAULT 0,
+          igst_amount INTEGER DEFAULT 0,
+          round_off_amount INTEGER DEFAULT 0,
+          grand_total INTEGER NOT NULL,
+          paid_amount INTEGER DEFAULT 0,
+          payment_mode TEXT,
+          status TEXT DEFAULT 'UNPAID',
+          is_voided INTEGER DEFAULT 0,
+          void_reason TEXT,
+          idempotency_key TEXT UNIQUE,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          is_synced INTEGER DEFAULT 0
+        );
+
+        INSERT INTO transactions_new SELECT * FROM transactions;
+        DROP TABLE transactions;
+        ALTER TABLE transactions_new RENAME TO transactions;
+
+        PRAGMA foreign_keys = ON;
+      `);
+    },
+  },
 ];
 
 // Run pending migrations based on SQLite user_version pragma
@@ -125,6 +166,7 @@ export const runMigrations = (db: SQLite.SQLiteDatabase): void => {
         migration.up(db);
         db.execSync(`PRAGMA user_version = ${migration.version};`);
         db.execSync('COMMIT;');
+        console.log(`Executed schema migration to version ${migration.version}`);
       } catch (error) {
         db.execSync('ROLLBACK;');
         console.error(`Migration to version ${migration.version} failed:`, error);

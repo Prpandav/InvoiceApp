@@ -1,58 +1,111 @@
 import React, { useState } from 'react';
-import { View, Text, Alert } from 'react-native';
-import { Input } from '../common/Input';
+import { View, Text, TouchableOpacity, TextInput, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/AuthContext';
+import { transactionDao } from '../../database/dao/transactionDao';
+import { PaymentMode } from '../../types/models';
 import { Button } from '../common/Button';
-import { partyDao } from '../../database/dao/partyDao';
-import { parseRupeesToPaise } from '../../utils/currency';
 
-interface RecordPaymentModalProps {
+interface Props {
   partyId: string;
   partyName: string;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({ partyId, partyName, onClose, onSuccess }) => {
-  const [amount, setAmount] = useState('');
+export const RecordPaymentModal: React.FC<Props> = ({
+  partyId,
+  partyName,
+  onClose,
+  onSuccess,
+}) => {
+  const { activeBusiness } = useAuth();
+  const [amountInput, setAmountInput] = useState('');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleSave = () => {
-    if (!amount) {
-      Alert.alert('Required', 'Please enter an amount.');
+    const rupees = parseFloat(amountInput);
+    if (isNaN(rupees) || rupees <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a valid payment amount.');
       return;
     }
+    if (!activeBusiness?.id) return;
+
     try {
-      const amountPaise = parseRupeesToPaise(amount);
-      // If customer is paying us, their balance (what they owe) decreases.
-      partyDao.updateBalance(partyId, amountPaise, false);
+      setLoading(true);
+      const amountPaise = Math.round(rupees * 100);
+
+      transactionDao.recordPartyPayment({
+        businessId: activeBusiness.id,
+        partyId,
+        amountPaise,
+        paymentMode,
+        notes: notes.trim() || undefined,
+      });
+
       onSuccess();
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Error', 'Failed to record payment.');
+    } catch (err) {
+      console.error(err);
+      Alert.alert('Error', 'Could not record party payment.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <View className="flex-1 justify-end bg-black/50">
-      <View className="bg-white p-6 rounded-t-3xl shadow-lg">
-        <Text className="text-lg font-bold text-ink-primary mb-1">Record Payment</Text>
-        <Text className="text-sm text-ink-secondary mb-5">Received from {partyName}</Text>
+      <View className="bg-white p-5 rounded-t-3xl">
+        <View className="flex-row justify-between items-center mb-4">
+          <View>
+            <Text className="text-lg font-bold text-ink-primary">Receive Payment</Text>
+            <Text className="text-xs text-ink-secondary">{partyName}</Text>
+          </View>
+          <TouchableOpacity onPress={onClose}>
+            <Ionicons name="close-circle" size={24} color="#64748b" />
+          </TouchableOpacity>
+        </View>
 
-        <Input 
-          label="Amount Received (₹)" 
-          placeholder="0.00" 
-          value={amount} 
-          onChangeText={setAmount} 
-          keyboardType="numeric" 
+        <Text className="text-xs text-ink-secondary mb-1">Amount Received (₹)</Text>
+        <TextInput
+          value={amountInput}
+          onChangeText={setAmountInput}
+          keyboardType="numeric"
+          placeholder="0.00"
+          className="border border-slate-300 rounded-xl p-3 text-lg font-bold text-ink-primary mb-3 bg-slate-50"
         />
 
-        <View className="mt-4 flex-row justify-between">
-          <View className="flex-1 mr-2">
-            <Button title="Cancel" variant="secondary" onPress={onClose} />
-          </View>
-          <View className="flex-1 ml-2">
-            <Button title="Save Payment" onPress={handleSave} />
-          </View>
+        <Text className="text-xs text-ink-secondary mb-1">Notes (Optional)</Text>
+        <TextInput
+          value={notes}
+          onChangeText={setNotes}
+          placeholder="e.g. Partial cash clearance"
+          className="border border-slate-200 rounded-xl p-2.5 text-sm text-ink-primary mb-4"
+        />
+
+        <Text className="text-xs text-ink-secondary mb-2">Payment Mode</Text>
+        <View className="flex-row justify-between mb-6">
+          {(['CASH', 'UPI', 'BANK_TRANSFER'] as PaymentMode[]).map((mode) => (
+            <TouchableOpacity
+              key={mode}
+              onPress={() => setPaymentMode(mode)}
+              className={`flex-1 mx-1 py-2 rounded-lg items-center border ${paymentMode === mode
+                  ? 'bg-brand-50 border-brand-600'
+                  : 'bg-white border-slate-200'
+                }`}
+            >
+              <Text
+                className={`text-xs font-bold ${paymentMode === mode ? 'text-brand-600' : 'text-ink-secondary'
+                  }`}
+              >
+                {mode}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
+
+        <Button title="Save Payment In" onPress={handleSave} loading={loading} />
       </View>
     </View>
   );

@@ -4,6 +4,8 @@ export type TransactionType =
   | 'SALE'
   | 'PURCHASE'
   | 'EXPENSE'
+  | 'PAYMENT_IN'
+  | 'PAYMENT_OUT'
   | 'CREDIT_NOTE'
   | 'DEBIT_NOTE'
   | 'ESTIMATE';
