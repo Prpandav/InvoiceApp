@@ -384,4 +384,57 @@ export const transactionDao = {
       throw error;
     }
   },
+
+  // Void an existing invoice, restore inventory stock, and reverse party balance
+  voidInvoice: (transactionId: string, reason: string): void => {
+    const now = getCurrentISODate();
+    const txnWithItems = transactionDao.getByIdWithItems(transactionId);
+    if (!txnWithItems) throw new Error('Transaction not found');
+
+    const { transaction, items } = txnWithItems;
+    if (transaction.isVoided) throw new Error('Invoice is already voided');
+
+    try {
+      db.execSync('BEGIN TRANSACTION;');
+
+      // 1. Mark transaction as voided
+      db.runSync(
+        `UPDATE transactions 
+         SET is_voided = 1, void_reason = ?, updated_at = ?, is_synced = 0 
+         WHERE id = ?`,
+        [reason.trim() || 'Voided by merchant', now, transactionId]
+      );
+
+      // 2. Void any linked settlement payment records
+      db.runSync(
+        `UPDATE transactions 
+         SET is_voided = 1, void_reason = ?, updated_at = ?, is_synced = 0 
+         WHERE reference_transaction_id = ?`,
+        [`Voided with parent ${transaction.invoiceNumber || 'Bill'}`, now, transactionId]
+      );
+
+      // 3. Restore inventory stock quantities for all line items
+      if (transaction.transactionType === 'SALE') {
+        for (const item of items) {
+          if (item.productId && item.quantity > 0) {
+            productDao.addStock(item.productId, item.quantity);
+          }
+        }
+      }
+
+      // 4. Reverse outstanding party balance if credit was extended
+      if (transaction.partyId) {
+        const remainingCredit = Math.max(0, transaction.grandTotal - transaction.paidAmount);
+        if (remainingCredit > 0) {
+          partyDao.updateBalance(transaction.partyId, remainingCredit, false);
+        }
+      }
+
+      db.execSync('COMMIT;');
+    } catch (error) {
+      db.execSync('ROLLBACK;');
+      console.error('Failed to void invoice in transactionDao:', error);
+      throw error;
+    }
+  },
 };

@@ -55,50 +55,99 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
     const grossSales = Number(salesRow?.total) || 0;
     const billsCount = Number(salesRow?.count) || 0;
 
-    // 2. Cash Inflows (Cash Sales + Cash Udhar Recoveries)
+    // 2. Cash Inflows (Initial Cash Downpayments + Cash Settlements & Khata Inflows)
     const cashRow = db.getFirstSync<{ total: number }>(
-      `SELECT SUM(paid_amount) as total 
-       FROM transactions 
-       WHERE business_id = ? AND payment_mode = 'CASH' 
-         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
-         AND is_voided = 0 AND date LIKE ?`,
-      [bId, dateParam]
+      `SELECT (
+        COALESCE((
+          SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+          FROM transactions t
+          LEFT JOIN (
+            SELECT reference_transaction_id, SUM(paid_amount) as settled
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+            GROUP BY reference_transaction_id
+          ) p ON t.id = p.reference_transaction_id
+          WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.payment_mode = 'CASH' AND t.is_voided = 0 AND t.date LIKE ?
+        ), 0)
+        +
+        COALESCE((
+          SELECT SUM(paid_amount)
+          FROM transactions
+          WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND payment_mode = 'CASH' AND is_voided = 0 AND date LIKE ?
+        ), 0)
+      ) as total`,
+      [bId, dateParam, bId, dateParam]
     );
     const cashInflow = Number(cashRow?.total) || 0;
 
-    // 3. UPI / Digital Inflows
+    // 3. UPI / Digital Inflows (Initial UPI Downpayments + UPI Settlements)
     const upiRow = db.getFirstSync<{ total: number }>(
-      `SELECT SUM(paid_amount) as total 
-       FROM transactions 
-       WHERE business_id = ? AND payment_mode = 'UPI' 
-         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
-         AND is_voided = 0 AND date LIKE ?`,
-      [bId, dateParam]
+      `SELECT (
+        COALESCE((
+          SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+          FROM transactions t
+          LEFT JOIN (
+            SELECT reference_transaction_id, SUM(paid_amount) as settled
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+            GROUP BY reference_transaction_id
+          ) p ON t.id = p.reference_transaction_id
+          WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.payment_mode = 'UPI' AND t.is_voided = 0 AND t.date LIKE ?
+        ), 0)
+        +
+        COALESCE((
+          SELECT SUM(paid_amount)
+          FROM transactions
+          WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND payment_mode = 'UPI' AND is_voided = 0 AND date LIKE ?
+        ), 0)
+      ) as total`,
+      [bId, dateParam, bId, dateParam]
     );
     const upiInflow = Number(upiRow?.total) || 0;
 
     // 4. Other Digital Inflows (Card, Bank Transfer)
     const otherRow = db.getFirstSync<{ total: number }>(
-      `SELECT SUM(paid_amount) as total 
-       FROM transactions 
-       WHERE business_id = ? AND payment_mode IN ('CARD', 'BANK_TRANSFER') 
-         AND transaction_type IN ('SALE', 'PAYMENT_IN') 
-         AND is_voided = 0 AND date LIKE ?`,
-      [bId, dateParam]
+      `SELECT (
+        COALESCE((
+          SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+          FROM transactions t
+          LEFT JOIN (
+            SELECT reference_transaction_id, SUM(paid_amount) as settled
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+            GROUP BY reference_transaction_id
+          ) p ON t.id = p.reference_transaction_id
+          WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.payment_mode IN ('CARD', 'BANK_TRANSFER') AND t.is_voided = 0 AND t.date LIKE ?
+        ), 0)
+        +
+        COALESCE((
+          SELECT SUM(paid_amount)
+          FROM transactions
+          WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND payment_mode IN ('CARD', 'BANK_TRANSFER') AND is_voided = 0 AND date LIKE ?
+        ), 0)
+      ) as total`,
+      [bId, dateParam, bId, dateParam]
     );
     const otherInflow = Number(otherRow?.total) || 0;
 
-    // 5. New Udhar Given Today (Unpaid balance on today's bills)
+    // 5. New Udhar Given Today (Unpaid balance at point of sale on today's bills)
     const udharGivenRow = db.getFirstSync<{ total: number }>(
-      `SELECT SUM(grand_total - paid_amount) as total 
-       FROM transactions 
-       WHERE business_id = ? AND transaction_type = 'SALE' 
-         AND grand_total > paid_amount AND is_voided = 0 AND date LIKE ?`,
+      `SELECT SUM(t.grand_total - (t.paid_amount - COALESCE(p.settled, 0))) as total 
+       FROM transactions t
+       LEFT JOIN (
+         SELECT reference_transaction_id, SUM(paid_amount) as settled
+         FROM transactions
+         WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+         GROUP BY reference_transaction_id
+       ) p ON t.id = p.reference_transaction_id
+       WHERE t.business_id = ? AND t.transaction_type = 'SALE' 
+         AND (t.grand_total - (t.paid_amount - COALESCE(p.settled, 0))) > 0 
+         AND t.is_voided = 0 AND t.date LIKE ?`,
       [bId, dateParam]
     );
     const newUdharGiven = Number(udharGivenRow?.total) || 0;
 
-    // 6. Old Udhar Collected Today
+    // 6. Udhar / Khata Collected Today
     const udharRecRow = db.getFirstSync<{ total: number }>(
       `SELECT SUM(paid_amount) as total 
        FROM transactions 

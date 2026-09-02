@@ -16,6 +16,7 @@ export const SyncSettingsScreen = ({ navigation }: any) => {
     parties: db.getFirstSync<any>('SELECT COUNT(*) as c FROM parties WHERE is_synced = 0')?.c || 0,
     products: db.getFirstSync<any>('SELECT COUNT(*) as c FROM products WHERE is_synced = 0')?.c || 0,
     transactions: db.getFirstSync<any>('SELECT COUNT(*) as c FROM transactions WHERE is_synced = 0')?.c || 0,
+    businessProfile: db.getFirstSync<any>('SELECT COUNT(*) as c FROM business_profile WHERE is_synced = 0')?.c || 0,
   };
 
   const handleManualSync = async () => {

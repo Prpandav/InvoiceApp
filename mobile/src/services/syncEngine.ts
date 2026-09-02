@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { db } from '../database/sqlite';
 import { syncApi } from '../api/syncApi';
+import { apiClient } from '../api/client';
 import { Party, Product, Transaction, TransactionItem } from '../types/models';
 
 const LAST_SYNC_KEY = 'last_server_sync_time';
@@ -25,7 +26,11 @@ export const syncEngine = {
         'SELECT COUNT(*) as count FROM transaction_items WHERE is_synced = 0'
       )?.count || 0;
 
-      return parties + products + txns + items;
+      const business = db.getFirstSync<{ count: number }>(
+        'SELECT COUNT(*) as count FROM business_profile WHERE is_synced = 0'
+      )?.count || 0;
+
+      return parties + products + txns + items + business;
     } catch (e) {
       return 0;
     }
@@ -34,6 +39,33 @@ export const syncEngine = {
   // Execute full two-way delta sync cycle
   performSync: async (businessId: string): Promise<{ success: boolean; syncedCount: number }> => {
     let syncedCount = 0;
+
+    // 0. Push unsynced business profile if any
+    try {
+      const unsyncedBiz = db.getFirstSync<any>(
+        'SELECT * FROM business_profile WHERE id = ? AND is_synced = 0',
+        [businessId]
+      );
+      if (unsyncedBiz) {
+        await apiClient.put(`/business/${businessId}`, {
+          businessName: unsyncedBiz.business_name,
+          phone: unsyncedBiz.phone,
+          email: unsyncedBiz.email,
+          gstin: unsyncedBiz.gstin,
+          stateCode: unsyncedBiz.state_code,
+          upiId: unsyncedBiz.upi_id,
+          bankName: unsyncedBiz.bank_name,
+          bankAccountNo: unsyncedBiz.bank_account_no,
+          bankIfsc: unsyncedBiz.bank_ifsc,
+          address: unsyncedBiz.address,
+          invoiceFooterNote: unsyncedBiz.invoice_footer_note,
+        });
+        db.runSync('UPDATE business_profile SET is_synced = 1 WHERE id = ?', [businessId]);
+        syncedCount += 1;
+      }
+    } catch (bizErr) {
+      console.warn('Could not sync business profile:', bizErr);
+    }
 
     // 1. Gather all unsynced local rows
     const unsyncedParties = db.getAllSync<any>(

@@ -55,12 +55,28 @@ export const DashboardScreen = ({ navigation }: any) => {
       setTodaySales(Number(salesRow?.total) || 0);
       setTodayBillsCount(Number(salesRow?.count) || 0);
 
-      // 2. Today's Actual Collected Inflow (Cash + UPI + Settlement Inflows)
+      // 2. Today's Actual Collected Inflow (Initial POS Downpayments + Settlement/Khata Inflows)
       const collectionRow = db.getFirstSync<{ total: number }>(
-        `SELECT SUM(paid_amount) as total 
-         FROM transactions 
-         WHERE business_id = ? AND is_voided = 0 AND date LIKE ?`,
-        [activeBusiness.id, `${todayIso}%`]
+        `SELECT (
+          COALESCE((
+            SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+            FROM transactions t
+            LEFT JOIN (
+              SELECT reference_transaction_id, SUM(paid_amount) as settled
+              FROM transactions
+              WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+              GROUP BY reference_transaction_id
+            ) p ON t.id = p.reference_transaction_id
+            WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.is_voided = 0 AND t.date LIKE ?
+          ), 0)
+          +
+          COALESCE((
+            SELECT SUM(paid_amount)
+            FROM transactions
+            WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND date LIKE ?
+          ), 0)
+        ) as total`,
+        [activeBusiness.id, `${todayIso}%`, activeBusiness.id, `${todayIso}%`]
       );
       setTodayCollections(Number(collectionRow?.total) || 0);
 

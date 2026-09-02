@@ -29,8 +29,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         password,
       });
 
-      const { token, user } = response.data;
-      await login(token, user);
+      const { token, user, business } = response.data;
+      await login(token, user, business);
     } catch (error: any) {
       const errorMsg =
         error.response?.data?.error ||

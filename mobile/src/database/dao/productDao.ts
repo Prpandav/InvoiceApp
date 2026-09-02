@@ -100,4 +100,40 @@ export const productDao = {
       [qty, getCurrentISODate(), id]
     );
   },
+
+  addStock: (id: string, quantity: number) => {
+    const qty = Number(quantity) || 0;
+    db.runSync(
+      `UPDATE products SET stock_quantity = stock_quantity + ?, updated_at = ?, is_synced = 0 WHERE id = ?`,
+      [qty, getCurrentISODate(), id]
+    );
+  },
+
+  update: (product: Product): void => {
+    const now = getCurrentISODate();
+    db.runSync(
+      `UPDATE products SET
+        name = ?, hsn_sac_code = ?, unit_of_measure = ?, barcode = ?,
+        sale_price = ?, purchase_price = ?, tax_rate = ?,
+        stock_quantity = ?, low_stock_threshold = ?, updated_at = ?, is_synced = 0
+       WHERE id = ?`,
+      [
+        product.name.trim(),
+        product.hsnSacCode || 'N/A',
+        product.unitOfMeasure || 'PCS',
+        product.barcode || null,
+        Number(product.salePrice) || 0,
+        Number(product.purchasePrice) || 0,
+        Number(product.taxRate) || 0,
+        Number(product.stockQuantity) || 0,
+        Number(product.lowStockThreshold) || 5,
+        now,
+        product.id,
+      ]
+    );
+  },
+
+  delete: (id: string): void => {
+    db.runSync(`DELETE FROM products WHERE id = ?`, [id]);
+  },
 };

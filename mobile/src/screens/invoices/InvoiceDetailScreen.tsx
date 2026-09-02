@@ -32,6 +32,11 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
   const [payMode, setPayMode] = useState<PaymentMode>('CASH');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Void Invoice State
+  const [voidModalVisible, setVoidModalVisible] = useState(false);
+  const [voidReasonInput, setVoidReasonInput] = useState('');
+  const [isVoiding, setIsVoiding] = useState(false);
+
   const loadData = useCallback(() => {
     const res = transactionDao.getByIdWithItems(transactionId);
     setRecord(res);
@@ -42,8 +47,9 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
   if (!record || !activeBusiness) return null;
 
   const { transaction, items } = record;
+  const isVoided = Boolean(transaction.isVoided);
   const pendingPaise = Math.max(0, transaction.grandTotal - transaction.paidAmount);
-  const isUnsettled = transaction.status !== 'PAID' && pendingPaise > 0;
+  const isUnsettled = !isVoided && transaction.status !== 'PAID' && pendingPaise > 0;
 
   const openPaymentModal = () => {
     setPayAmountInput((pendingPaise / 100).toString());
@@ -82,6 +88,39 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
+  const handleVoidInvoice = () => {
+    if (!voidReasonInput.trim()) {
+      Alert.alert('Reason Required', 'Please provide a cancellation reason.');
+      return;
+    }
+
+    Alert.alert(
+      'Void Invoice',
+      'Are you sure you want to void this invoice? All inventory stock will be returned and customer balances reversed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Yes, Void Bill',
+          style: 'destructive',
+          onPress: () => {
+            try {
+              setIsVoiding(true);
+              transactionDao.voidInvoice(transaction.id, voidReasonInput.trim());
+              setVoidModalVisible(false);
+              loadData();
+              Alert.alert('Invoice Voided', 'Invoice cancelled and stock restored to inventory.');
+            } catch (err: any) {
+              console.error(err);
+              Alert.alert('Error', err.message || 'Could not void invoice.');
+            } finally {
+              setIsVoiding(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handlePrint = async () => {
     try {
       await printInvoiceDirect({ business: activeBusiness, transaction, items });
@@ -114,6 +153,19 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16 }}>
+        {/* Voided Alert Banner */}
+        {isVoided && (
+          <View className="bg-rose-50 border border-rose-300 p-4 rounded-2xl mb-4">
+            <View className="flex-row items-center mb-1">
+              <Ionicons name="alert-circle" size={20} color="#e11d48" />
+              <Text className="text-sm font-bold text-rose-700 ml-1.5 uppercase">This Invoice is Voided</Text>
+            </View>
+            <Text className="text-xs text-rose-600">
+              Reason: {transaction.voidReason || 'Cancelled by merchant'}
+            </Text>
+          </View>
+        )}
+
         {/* Status and grand total card */}
         <View className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-4">
           <View className="flex-row justify-between items-center">
@@ -124,13 +176,15 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
               </Text>
             </View>
             <Badge
-              label={transaction.status}
+              label={isVoided ? 'VOIDED' : transaction.status}
               variant={
-                transaction.status === 'PAID'
-                  ? 'success'
-                  : transaction.status === 'PARTIAL'
-                    ? 'warning'
-                    : 'danger'
+                isVoided
+                  ? 'danger'
+                  : transaction.status === 'PAID'
+                    ? 'success'
+                    : transaction.status === 'PARTIAL'
+                      ? 'warning'
+                      : 'danger'
               }
             />
           </View>
@@ -242,7 +296,7 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
         </View>
 
         {/* Hardware print action buttons */}
-        <View className="flex-row justify-between mb-8">
+        <View className="flex-row justify-between mb-4">
           <TouchableOpacity
             onPress={() => navigation.navigate('PrintPreview', { transactionId })}
             className="flex-1 mr-2 bg-slate-100 border border-slate-300 py-3 rounded-xl items-center"
@@ -256,6 +310,20 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
             <Text className="font-bold text-xs text-white uppercase">A4 PDF Print</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Void Invoice Action Button */}
+        {!isVoided && (
+          <TouchableOpacity
+            onPress={() => {
+              setVoidReasonInput('');
+              setVoidModalVisible(true);
+            }}
+            className="bg-rose-50 border border-rose-200 py-3 rounded-xl items-center mb-8 flex-row justify-center active:bg-rose-100"
+          >
+            <Ionicons name="close-circle-outline" size={18} color="#e11d48" />
+            <Text className="font-bold text-xs text-rose-600 uppercase ml-1.5">Void / Cancel Invoice</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       {/* Record Payment Modal */}
@@ -303,6 +371,39 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
               title="Confirm Payment Collection"
               onPress={handleRecordPayment}
               loading={isSubmitting}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Void Invoice Confirmation Modal */}
+      <Modal visible={voidModalVisible} animationType="slide" transparent>
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="bg-white p-5 rounded-t-3xl">
+            <View className="flex-row justify-between items-center mb-3">
+              <Text className="text-lg font-bold text-rose-700">Void / Cancel Invoice</Text>
+              <TouchableOpacity onPress={() => setVoidModalVisible(false)}>
+                <Ionicons name="close-circle" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="text-xs text-ink-secondary mb-3">
+              Cancelling this invoice will restore line items back into product inventory and reverse any outstanding credit from the customer's Khata ledger.
+            </Text>
+
+            <Text className="text-xs font-bold text-ink-secondary mb-1">Cancellation Reason *</Text>
+            <TextInput
+              value={voidReasonInput}
+              onChangeText={setVoidReasonInput}
+              placeholder="e.g. Customer returned items / entered in error"
+              className="border border-slate-300 rounded-xl p-3 text-sm text-ink-primary mb-5 bg-slate-50"
+            />
+
+            <Button
+              title="Confirm Void Invoice"
+              variant="danger"
+              onPress={handleVoidInvoice}
+              loading={isVoiding}
             />
           </View>
         </View>

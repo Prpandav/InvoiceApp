@@ -2,23 +2,42 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
-// 1. Magically extract the current Wi-Fi IP Expo is using
-const debuggerHost = Constants.expoConfig?.hostUri; 
-// This returns something like "192.168.1.15:8081"
+// Function to resolve the backend API URL dynamically across USB (ADB) and Wi-Fi
+function getBaseUrl(): string {
+  // 1. If explicit environment variable is set, use it
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
 
-// 2. Strip the port (8081) and keep just the IP address
-const localIp = debuggerHost ? debuggerHost.split(':')[0] : 'localhost';
+  // 2. Try extracting host from Expo runtime constants
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+    (Constants as any).manifest?.debuggerHost ||
+    (Constants.linkingUri ? Constants.linkingUri.replace(/^exp:\/\//, '').replace(/\/.*$/, '') : null);
 
-// 3. Build the development URL pointing to your backend port (5000)
-const DEV_API_URL = `http://${localIp}:5000/api/v1`;
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    // If host is a real LAN IP (not localhost), use it
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      return `http://${host}:5000/api/v1`;
+    }
+  }
+
+  // 3. Fallback to computer's local Wi-Fi IP (works over same Wi-Fi and USB)
+  return 'http://192.168.1.53:5000/api/v1';
+}
+
+const BASE_URL = getBaseUrl();
+console.log(`[API Client Initialized] Backend Target: ${BASE_URL}`);
 
 export const apiClient = axios.create({
-  // Use production URL if it exists, otherwise use our dynamic local IP
-  baseURL: process.env.EXPO_PUBLIC_API_URL || DEV_API_URL,
+  baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000,
+  timeout: 12000,
 });
 
 apiClient.interceptors.request.use(
@@ -31,7 +50,27 @@ apiClient.interceptors.request.use(
     } catch (e) {
       console.warn('Could not read auth token from SecureStore', e);
     }
+    console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`);
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    console.error('[API Request Error]', error);
+    return Promise.reject(error);
+  }
+);
+
+apiClient.interceptors.response.use(
+  (response) => {
+    console.log(`[API Response] ${response.status} ${response.config.url}`);
+    return response;
+  },
+  (error) => {
+    const method = error.config?.method?.toUpperCase() || 'HTTP';
+    const url = `${error.config?.baseURL || ''}${error.config?.url || ''}`;
+    const status = error.response?.status;
+    const msg = error.response?.data?.error || error.message;
+
+    console.warn(`[API Failure] ${method} ${url} -> ${status ? `Status ${status}: ` : ''}${msg}`);
+    return Promise.reject(error);
+  }
 );

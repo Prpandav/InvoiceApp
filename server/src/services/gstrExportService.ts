@@ -70,10 +70,11 @@ export const generateGstr1Csv = async (
   >();
 
   transactions.forEach((txn) => {
+    const posState = txn.placeOfSupplyStateCode || txn.party?.stateCode || txn.business.stateCode;
     const isInterState = Boolean(
-      txn.party?.stateCode &&
+      posState &&
       txn.business.stateCode &&
-      txn.party.stateCode !== txn.business.stateCode
+      posState !== txn.business.stateCode
     );
 
     txn.items.forEach((item) => {

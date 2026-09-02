@@ -7,6 +7,9 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { getCurrentISODate } from '../../utils/dates';
 
+import { apiClient } from '../../api/client';
+import { isValidIndianPhone, isValidGSTIN, extractStateCodeFromGSTIN } from '../../utils/phone';
+
 export const BusinessProfileScreen = ({ navigation }: any) => {
   const { activeBusiness, refreshBusiness, logout } = useAuth();
 
@@ -22,35 +25,81 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
   const [bankIfsc, setBankIfsc] = useState(activeBusiness?.bankIfsc || '');
   const [address, setAddress] = useState(activeBusiness?.address || '');
   const [footerNote, setFooterNote] = useState(activeBusiness?.invoiceFooterNote || '');
+  const [saving, setSaving] = useState(false);
 
-  // Save profile updates to local SQLite and mark as unsynced
-  const handleSave = () => {
+  // Automatically update state code if user types a valid GSTIN
+  const handleGstinChange = (text: string) => {
+    setGstin(text);
+    if (text.length >= 2) {
+      const derivedState = extractStateCodeFromGSTIN(text);
+      setStateCode(derivedState);
+    }
+  };
+
+  // Save profile updates to local SQLite and sync with server
+  const handleSave = async () => {
     if (!businessName.trim() || !phone.trim() || !activeBusiness?.id) {
       Alert.alert('Required', 'Business name and phone number are required.');
       return;
     }
 
+    if (!isValidIndianPhone(phone.trim())) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+
+    if (gstin.trim() && !isValidGSTIN(gstin.trim())) {
+      Alert.alert('Invalid GSTIN', 'Please enter a valid 15-character GSTIN format (or leave blank).');
+      return;
+    }
+
     try {
+      setSaving(true);
       const now = getCurrentISODate();
+      const payload = {
+        businessName: businessName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        gstin: gstin.trim().toUpperCase() || null,
+        stateCode: stateCode.trim() || '24',
+        upiId: upiId.trim() || null,
+        bankName: bankName.trim() || null,
+        bankAccountNo: bankAccountNo.trim() || null,
+        bankIfsc: bankIfsc.trim().toUpperCase() || null,
+        address: address.trim() || null,
+        invoiceFooterNote: footerNote.trim() || null,
+      };
+
+      // 1. Try updating cloud backend
+      let isSynced = 0;
+      try {
+        await apiClient.put(`/business/${activeBusiness.id}`, payload);
+        isSynced = 1;
+      } catch (cloudErr) {
+        console.warn('Could not sync business profile immediately, saved offline:', cloudErr);
+      }
+
+      // 2. Persist in local SQLite
       db.runSync(
         `UPDATE business_profile SET
           business_name = ?, phone = ?, email = ?, gstin = ?, state_code = ?,
           upi_id = ?, bank_name = ?, bank_account_no = ?, bank_ifsc = ?,
-          address = ?, invoice_footer_note = ?, updated_at = ?, is_synced = 0
+          address = ?, invoice_footer_note = ?, updated_at = ?, is_synced = ?
          WHERE id = ?`,
         [
-          businessName.trim(),
-          phone.trim(),
-          email.trim(),
-          gstin.trim().toUpperCase() || null,
-          stateCode.trim() || '24',
-          upiId.trim() || null,
-          bankName.trim() || null,
-          bankAccountNo.trim() || null,
-          bankIfsc.trim().toUpperCase() || null,
-          address.trim() || null,
-          footerNote.trim() || null,
+          payload.businessName,
+          payload.phone,
+          payload.email,
+          payload.gstin,
+          payload.stateCode,
+          payload.upiId,
+          payload.bankName,
+          payload.bankAccountNo,
+          payload.bankIfsc,
+          payload.address,
+          payload.invoiceFooterNote,
           now,
+          isSynced,
           activeBusiness.id,
         ]
       );
@@ -61,6 +110,8 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
     } catch (err) {
       console.error('Failed to update business profile:', err);
       Alert.alert('Error', 'Could not save profile changes.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -89,7 +140,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           <Input label="Store / Business Name *" value={businessName} onChangeText={setBusinessName} />
           <Input label="Contact Phone *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <Input label="Billing Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
-          <Input label="GSTIN" value={gstin} onChangeText={setGstin} autoCapitalize="characters" />
+          <Input label="GSTIN" value={gstin} onChangeText={handleGstinChange} autoCapitalize="characters" />
           <Input label="State Code" value={stateCode} onChangeText={setStateCode} keyboardType="number-pad" />
           <Input label="Store Address" value={address} onChangeText={setAddress} multiline />
         </View>
@@ -106,7 +157,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
 
         {/* Save & Sign Out Controls */}
         <View className="mb-4">
-          <Button title="Save Profile Changes" onPress={handleSave} />
+          <Button title="Save Profile Changes" onPress={handleSave} loading={saving} />
         </View>
 
         {/* Sync Diagnostics Navigation Button */}

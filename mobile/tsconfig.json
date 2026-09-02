@@ -5,8 +5,8 @@
     "jsx": "react-native",
     "skipLibCheck": true,
     "types": ["node"],
-    "forceConsistentCasingInFileNames": true,
-    "ignoreDeprecations": "6.0"
+    "moduleResolution": "bundler",
+    "forceConsistentCasingInFileNames": true
   },
   "include": [
     "**/*.ts",

@@ -8,7 +8,7 @@ interface AuthContextType {
     user: User | null;
     activeBusiness: BusinessProfile | null;
     loading: boolean;
-    login: (token: string, userData: User) => Promise<void>;
+    login: (token: string, userData: User, businessData?: BusinessProfile | null) => Promise<void>;
     setBusiness: (business: BusinessProfile) => void;
     logout: () => Promise<void>;
     refreshBusiness: () => void;
@@ -75,20 +75,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         checkAuthSession();
     }, [checkAuthSession]);
 
-    const login = async (token: string, userData: User) => {
+    const login = async (token: string, userData: User, businessData?: BusinessProfile | null) => {
         await SecureStore.setItemAsync('auth_token', token);
         await SecureStore.setItemAsync('user_data', JSON.stringify(userData));
         setUser(userData);
 
+        if (businessData && businessData.id) {
+            setBusiness(businessData);
+            return;
+        }
+
         try {
             const res = await apiClient.get('/business');
-            if (res.data?.businesses && res.data.businesses.length > 0) {
-                const b = res.data.businesses[0];
+            const b = res.data?.businesses && Array.isArray(res.data.businesses) 
+                ? res.data.businesses[0] 
+                : res.data;
+
+            if (b && b.id) {
                 db.runSync(
                     `INSERT OR REPLACE INTO business_profile 
-           (id, user_id, business_name, phone, email, gstin, state_code, upi_id, address, is_synced)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-                    [b.id, userData.id, b.businessName, b.phone, b.email, b.gstin || null, b.stateCode || '24', b.upiId || null, b.address || null]
+           (id, user_id, business_name, phone, email, gstin, state_code, upi_id, bank_name, bank_account_no, bank_ifsc, address, logo_uri, invoice_footer_note, is_synced)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+                    [
+                        b.id,
+                        userData.id,
+                        b.businessName,
+                        b.phone,
+                        b.email,
+                        b.gstin || null,
+                        b.stateCode || '24',
+                        b.upiId || null,
+                        b.bankName || null,
+                        b.bankAccountNo || null,
+                        b.bankIfsc || null,
+                        b.address || null,
+                        b.logoUri || null,
+                        b.invoiceFooterNote || 'Thank you for your business!',
+                    ]
                 );
                 loadLocalBusiness();
             }
@@ -101,8 +124,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const setBusiness = (business: BusinessProfile) => {
         db.runSync(
             `INSERT OR REPLACE INTO business_profile 
-       (id, user_id, business_name, phone, email, gstin, state_code, upi_id, address, is_synced)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+       (id, user_id, business_name, phone, email, gstin, state_code, upi_id, bank_name, bank_account_no, bank_ifsc, address, logo_uri, invoice_footer_note, is_synced)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             [
                 business.id,
                 business.userId,
@@ -112,7 +135,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 business.gstin || null,
                 business.stateCode || '24',
                 business.upiId || null,
+                business.bankName || null,
+                business.bankAccountNo || null,
+                business.bankIfsc || null,
                 business.address || null,
+                business.logoUri || null,
+                business.invoiceFooterNote || 'Thank you for your business!',
             ]
         );
         // Triggers instant navigation update across the app

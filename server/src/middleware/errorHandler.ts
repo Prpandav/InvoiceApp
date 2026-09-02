@@ -9,7 +9,7 @@ export const globalErrorHandler = (
 ): void => {
   console.error(`[ERROR] ${req.method} ${req.url} >>`, err.message || err);
 
-  const statusCode = err.status || 500;
+  const statusCode = err.statusCode || err.status || 500;
   const message = err.message || 'Internal Server Error';
 
   res.status(statusCode).json({

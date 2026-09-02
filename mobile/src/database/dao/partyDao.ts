@@ -78,4 +78,28 @@ export const partyDao = {
       [amount, getCurrentISODate(), id]
     );
   },
+
+  update: (party: Party): void => {
+    const now = getCurrentISODate();
+    db.runSync(
+      `UPDATE parties SET
+        name = ?, phone_number = ?, party_type = ?, gstin = ?,
+        state_code = ?, address = ?, updated_at = ?, is_synced = 0
+       WHERE id = ?`,
+      [
+        party.name.trim(),
+        party.phoneNumber || null,
+        party.partyType || 'CUSTOMER',
+        party.gstin || null,
+        party.stateCode || '24',
+        party.address || null,
+        now,
+        party.id,
+      ]
+    );
+  },
+
+  delete: (id: string): void => {
+    db.runSync(`DELETE FROM parties WHERE id = ?`, [id]);
+  },
 };

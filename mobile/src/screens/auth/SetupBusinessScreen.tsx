@@ -36,7 +36,7 @@ export const SetupBusinessScreen = () => {
       };
 
       const response = await apiClient.post('/business', payload);
-      const createdBusiness = response.data.business;
+      const createdBusiness = response.data?.business || response.data;
 
       setBusiness(createdBusiness);
     } catch (error: any) {

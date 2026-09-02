@@ -6,6 +6,7 @@ import { PartyType } from '../../types/models';
 import { partyDao } from '../../database/dao/partyDao';
 import { useAuth } from '../../hooks/useAuth';
 import { parseRupeesToPaise } from '../../utils/currency';
+import { isValidIndianPhone, isValidGSTIN, extractStateCodeFromGSTIN } from '../../utils/phone';
 
 interface PartyFormProps {
   onClose: () => void;
@@ -19,13 +20,31 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
   const [phone, setPhone] = useState('');
   const [type, setType] = useState<PartyType>('CUSTOMER');
   const [gstin, setGstin] = useState('');
-  const [stateCode, setStateCode] = useState('24');
+  const [stateCode, setStateCode] = useState(activeBusiness?.stateCode || '24');
   const [openingBalance, setOpeningBalance] = useState('');
   const [address, setAddress] = useState('');
+
+  const handleGstinChange = (text: string) => {
+    setGstin(text);
+    if (text.length >= 2) {
+      const derived = extractStateCodeFromGSTIN(text);
+      setStateCode(derived);
+    }
+  };
 
   const handleSave = () => {
     if (!name.trim() || !activeBusiness?.id) {
       Alert.alert('Required', 'Party name is required.');
+      return;
+    }
+
+    if (phone.trim() && !isValidIndianPhone(phone.trim())) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number (or leave blank).');
+      return;
+    }
+
+    if (gstin.trim() && !isValidGSTIN(gstin.trim())) {
+      Alert.alert('Invalid GSTIN', 'Please enter a valid 15-character GSTIN format (or leave blank).');
       return;
     }
 
@@ -35,8 +54,8 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
         name: name.trim(),
         phoneNumber: phone.trim() || null,
         partyType: type,
-        gstin: gstin.trim() || null,
-        stateCode: stateCode.trim() || '24',
+        gstin: gstin.trim().toUpperCase() || null,
+        stateCode: stateCode.trim() || activeBusiness.stateCode || '24',
         balance: parseRupeesToPaise(openingBalance),
         address: address.trim() || null,
       });
@@ -69,7 +88,7 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
 
         <Input label="Party Name *" placeholder="e.g. Rahul Sharma" value={name} onChangeText={setName} />
         <Input label="Phone Number" placeholder="e.g. 9876543210" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <Input label="GSTIN (Optional)" placeholder="24AAAAA..." value={gstin} onChangeText={setGstin} autoCapitalize="characters" />
+        <Input label="GSTIN (Optional)" placeholder="24AAAAA..." value={gstin} onChangeText={handleGstinChange} autoCapitalize="characters" />
         <Input label="State Code" placeholder="24" value={stateCode} onChangeText={setStateCode} keyboardType="number-pad" />
         <Input label="Opening Balance (₹)" placeholder="0.00" value={openingBalance} onChangeText={setOpeningBalance} keyboardType="numeric" />
         <Input label="Address" placeholder="Full address" value={address} onChangeText={setAddress} multiline />
