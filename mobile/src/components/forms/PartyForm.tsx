@@ -69,20 +69,24 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
   return (
     <View className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg">
       <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
-        <Text className="text-lg font-bold text-ink-primary">Add New Party</Text>
-        <Button title="Close" variant="secondary" onPress={onClose} />
+        <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
+          Add New Party
+        </Text>
+        <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         
         {/* Type Selector */}
-        <View className="flex-row mb-5">
+        <View className="flex-row mb-5 gap-2">
           {['CUSTOMER', 'SUPPLIER'].map((t) => (
-            <Button
-              key={t}
-              title={t}
-              variant={type === t ? 'primary' : 'secondary'}
-              onPress={() => setType(t as PartyType)}
-            />
+            <View key={t} className="flex-1 min-w-0">
+              <Button
+                title={t}
+                variant={type === t ? 'primary' : 'secondary'}
+                onPress={() => setType(t as PartyType)}
+                size="sm"
+              />
+            </View>
           ))}
         </View>
 

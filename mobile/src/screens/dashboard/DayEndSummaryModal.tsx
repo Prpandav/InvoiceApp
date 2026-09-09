@@ -230,15 +230,15 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
         <View className="bg-slate-50 rounded-t-3xl max-h-[90%] p-5 shadow-2xl">
           {/* Header */}
           <View className="flex-row justify-between items-center pb-3 border-b border-slate-200">
-            <View>
-              <Text className="text-xl font-black text-slate-900 tracking-tight">
+            <View className="flex-1 min-w-0 mr-2">
+              <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>
                 Day-End Z-Report
               </Text>
-              <Text className="text-xs font-semibold text-slate-500">
+              <Text className="text-xs font-semibold text-slate-500" numberOfLines={1}>
                 {formatDisplayDate(new Date().toISOString())} • Daily Reconciliation
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} className="p-1">
+            <TouchableOpacity onPress={onClose} className="p-1 shrink-0">
               <Ionicons name="close-circle" size={26} color="#94a3b8" />
             </TouchableOpacity>
           </View>
@@ -247,12 +247,16 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
             {/* Net Cash In Drawer Hero Card */}
             <View className="bg-slate-900 rounded-2xl p-5 shadow-lg mb-4 border border-slate-800">
               <View className="flex-row items-center justify-between mb-1">
-                <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex-1 min-w-0 mr-2" numberOfLines={1}>
                   Expected Cash In Drawer
                 </Text>
-                <View className="w-2 h-2 rounded-full bg-emerald-400" />
+                <View className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
               </View>
-              <Text className="text-3xl font-black text-white mt-1">
+              <Text
+                className="text-3xl font-black text-white mt-1"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {formatRupees(summary.netCashInDrawer)}
               </Text>
               <Text className="text-[11px] text-slate-400 mt-1">
@@ -265,15 +269,15 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Billed Sales Summary
               </Text>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">Total Billed Revenue</Text>
-                <Text className="text-sm font-black text-slate-900">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Total Billed Revenue</Text>
+                <Text className="text-sm font-black text-slate-900 shrink-0">
                   {formatRupees(summary.grossSales)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2">
-                <Text className="text-sm font-medium text-slate-600">Total Invoices Created</Text>
-                <Text className="text-sm font-bold text-slate-900">
+              <View className="flex-row justify-between items-center py-2">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Total Invoices Created</Text>
+                <Text className="text-sm font-bold text-slate-900 shrink-0">
                   {summary.billsCount} {summary.billsCount === 1 ? 'Bill' : 'Bills'}
                 </Text>
               </View>
@@ -284,27 +288,27 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Payment Inflows (Money In)
               </Text>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">Cash Received</Text>
-                <Text className="text-sm font-bold text-emerald-600">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Cash Received</Text>
+                <Text className="text-sm font-bold text-emerald-600 shrink-0">
                   {formatRupees(summary.cashInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">UPI / QR Codes</Text>
-                <Text className="text-sm font-bold text-blue-600">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>UPI / QR Codes</Text>
+                <Text className="text-sm font-bold text-blue-600 shrink-0">
                   {formatRupees(summary.upiInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">Card / Bank Transfers</Text>
-                <Text className="text-sm font-bold text-indigo-600">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Card / Bank Transfers</Text>
+                <Text className="text-sm font-bold text-indigo-600 shrink-0">
                   {formatRupees(summary.otherInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between pt-2.5">
-                <Text className="text-sm font-black text-slate-900">Total Collections</Text>
-                <Text className="text-base font-black text-emerald-600">
+              <View className="flex-row justify-between items-center pt-2.5">
+                <Text className="text-sm font-black text-slate-900 flex-1 min-w-0 mr-2" numberOfLines={1}>Total Collections</Text>
+                <Text className="text-base font-black text-emerald-600 shrink-0">
                   {formatRupees(summary.totalCollected)}
                 </Text>
               </View>
@@ -315,15 +319,15 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Udhar Movement
               </Text>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">New Udhar Given Today</Text>
-                <Text className="text-sm font-bold text-rose-600">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>New Udhar Given Today</Text>
+                <Text className="text-sm font-bold text-rose-600 shrink-0">
                   + {formatRupees(summary.newUdharGiven)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2">
-                <Text className="text-sm font-medium text-slate-600">Old Udhar Recovered Today</Text>
-                <Text className="text-sm font-bold text-emerald-600">
+              <View className="flex-row justify-between items-center py-2">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Old Udhar Recovered Today</Text>
+                <Text className="text-sm font-bold text-emerald-600 shrink-0">
                   - {formatRupees(summary.udharRecovered)}
                 </Text>
               </View>
@@ -334,23 +338,23 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Expenses (Cash Out)
               </Text>
-              <View className="flex-row justify-between py-2 border-b border-slate-100">
-                <Text className="text-sm font-medium text-slate-600">Cash Register Outflow</Text>
-                <Text className="text-sm font-bold text-rose-600">
+              <View className="flex-row justify-between items-center py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Cash Register Outflow</Text>
+                <Text className="text-sm font-bold text-rose-600 shrink-0">
                   - {formatRupees(summary.cashExpenses)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-2">
-                <Text className="text-sm font-medium text-slate-600">Total Expenses (All Modes)</Text>
-                <Text className="text-sm font-bold text-rose-600">
+              <View className="flex-row justify-between items-center py-2">
+                <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>Total Expenses (All Modes)</Text>
+                <Text className="text-sm font-bold text-rose-600 shrink-0">
                   - {formatRupees(summary.totalExpenses)}
                 </Text>
               </View>
             </View>
 
             {/* Action Buttons */}
-            <View className="flex-row space-x-2">
-              <View className="flex-1 mr-2">
+            <View className="flex-row gap-2">
+              <View className="flex-1 min-w-0">
                 <Button
                   title="Share Report"
                   variant="whatsapp"
@@ -358,7 +362,7 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
                   onPress={handleShareSummary}
                 />
               </View>
-              <View className="flex-1 ml-2">
+              <View className="flex-1 min-w-0">
                 <Button title="Close" variant="secondary" onPress={onClose} />
               </View>
             </View>

@@ -25,43 +25,61 @@ export const TaxSummaryCard: React.FC<TaxSummaryCardProps> = ({
         Bill Summary
       </Text>
 
-      <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-        <Text className="text-sm font-medium text-slate-600">Taxable Subtotal</Text>
-        <Text className="text-sm font-bold text-slate-900">{formatRupees(subtotalPaise)}</Text>
+      <View className="flex-row justify-between items-center py-1.5 border-b border-slate-100">
+        <Text className="text-sm font-medium text-slate-600 flex-1 min-w-0 mr-2" numberOfLines={1}>
+          Taxable Subtotal
+        </Text>
+        <Text className="text-sm font-bold text-slate-900 shrink-0">{formatRupees(subtotalPaise)}</Text>
       </View>
 
       {discountPaise > 0 && (
-        <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-          <Text className="text-sm font-medium text-rose-600">Discount</Text>
-          <Text className="text-sm font-bold text-rose-600">-{formatRupees(discountPaise)}</Text>
+        <View className="flex-row justify-between items-center py-1.5 border-b border-slate-100">
+          <Text className="text-sm font-medium text-rose-600 flex-1 min-w-0 mr-2" numberOfLines={1}>
+            Discount
+          </Text>
+          <Text className="text-sm font-bold text-rose-600 shrink-0">-{formatRupees(discountPaise)}</Text>
         </View>
       )}
 
       {cgstPaise > 0 && (
-        <View className="flex-row justify-between py-1 border-b border-slate-100">
-          <Text className="text-xs font-medium text-slate-500">CGST (Intra-state)</Text>
-          <Text className="text-xs font-semibold text-slate-800">{formatRupees(cgstPaise)}</Text>
+        <View className="flex-row justify-between items-center py-1 border-b border-slate-100">
+          <Text className="text-xs font-medium text-slate-500 flex-1 min-w-0 mr-2" numberOfLines={1}>
+            CGST (Intra-state)
+          </Text>
+          <Text className="text-xs font-semibold text-slate-800 shrink-0">{formatRupees(cgstPaise)}</Text>
         </View>
       )}
 
       {sgstPaise > 0 && (
-        <View className="flex-row justify-between py-1 border-b border-slate-100">
-          <Text className="text-xs font-medium text-slate-500">SGST (Intra-state)</Text>
-          <Text className="text-xs font-semibold text-slate-800">{formatRupees(sgstPaise)}</Text>
+        <View className="flex-row justify-between items-center py-1 border-b border-slate-100">
+          <Text className="text-xs font-medium text-slate-500 flex-1 min-w-0 mr-2" numberOfLines={1}>
+            SGST (Intra-state)
+          </Text>
+          <Text className="text-xs font-semibold text-slate-800 shrink-0">{formatRupees(sgstPaise)}</Text>
         </View>
       )}
 
       {igstPaise > 0 && (
-        <View className="flex-row justify-between py-1 border-b border-slate-100">
-          <Text className="text-xs font-medium text-slate-500">IGST (Inter-state)</Text>
-          <Text className="text-xs font-semibold text-slate-800">{formatRupees(igstPaise)}</Text>
+        <View className="flex-row justify-between items-center py-1 border-b border-slate-100">
+          <Text className="text-xs font-medium text-slate-500 flex-1 min-w-0 mr-2" numberOfLines={1}>
+            IGST (Inter-state)
+          </Text>
+          <Text className="text-xs font-semibold text-slate-800 shrink-0">{formatRupees(igstPaise)}</Text>
         </View>
       )}
 
       {/* Grand Total Bar */}
       <View className="flex-row justify-between pt-2.5 mt-1 items-center">
-        <Text className="text-base font-black text-slate-900">Grand Total</Text>
-        <Text className="text-2xl font-black text-slate-900">{formatRupees(grandTotalPaise)}</Text>
+        <Text className="text-base font-black text-slate-900 flex-1 min-w-0 mr-2" numberOfLines={1}>
+          Grand Total
+        </Text>
+        <Text
+          className="text-2xl font-black text-slate-900 shrink-0"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatRupees(grandTotalPaise)}
+        </Text>
       </View>
     </View>
   );

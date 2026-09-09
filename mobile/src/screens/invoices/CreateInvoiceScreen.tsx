@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Modal,
@@ -10,6 +9,7 @@ import {
   Alert,
   TextInput,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { partyDao } from '../../database/dao/partyDao';
@@ -256,7 +256,7 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
   }, [parties, partySearch]);
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right', 'bottom']}>
       {/* Top Header */}
       <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
         <TouchableOpacity
@@ -270,7 +270,8 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
         <View className="w-8" />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+      <View className="flex-1 bg-surface-canvas">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
         {/* Customer Selector Card */}
         <TouchableOpacity
           onPress={() => {
@@ -422,24 +423,31 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
 
       {/* Floating Bottom Cart Dock */}
       {draftItems.length > 0 && (
-        <View className="absolute bottom-0 left-0 right-0 p-4 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row items-center justify-between">
-          <View>
-            <Text className="text-xs font-bold text-slate-400 uppercase">
+        <View className="absolute bottom-0 left-0 right-0 p-3.5 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row items-center justify-between">
+          <View className="shrink-0 mr-3">
+            <Text className="text-[10px] font-bold text-slate-400 uppercase" numberOfLines={1}>
               {draftItems.reduce((acc, it) => acc + it.quantity, 0)} Units • Total
             </Text>
-            <Text className="text-xl font-black text-slate-900">
+            <Text
+              className="text-lg font-black text-slate-900"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {formatRupees(totals.grand)}
             </Text>
           </View>
-          <View className="flex-1 ml-4">
+          <View className="flex-1 min-w-0">
             <Button
               title="Save & Print Bill"
+              size="md"
               onPress={handleSaveInvoice}
-              icon={<Ionicons name="checkmark-circle" size={18} color="#fff" />}
+              icon={<Ionicons name="checkmark-circle" size={17} color="#fff" />}
             />
           </View>
         </View>
       )}
+      </View>
 
       {/* Select Customer Modal with Search */}
       <Modal visible={partyModalVisible} animationType="slide" transparent>

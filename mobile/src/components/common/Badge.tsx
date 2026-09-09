@@ -54,7 +54,7 @@ export const Badge: React.FC<BadgeProps> = ({
 
   return (
     <View
-      className={`flex-row items-center rounded-full border self-start ${sizeStyles[size]} ${containerVariants[variant]} ${className}`}
+      className={`flex-row items-center rounded-full border self-start shrink-0 ${sizeStyles[size]} ${containerVariants[variant]} ${className}`}
     >
       {showDot && (
         <View className={`w-1.5 h-1.5 rounded-full mr-1.5 ${dotVariants[variant]}`} />

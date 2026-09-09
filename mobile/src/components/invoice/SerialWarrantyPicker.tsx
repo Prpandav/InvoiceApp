@@ -34,10 +34,10 @@ export const SerialWarrantyPicker: React.FC<SerialWarrantyPickerProps> = ({
       {/* Trigger Button Row */}
       <TouchableOpacity
         onPress={() => setModalVisible(true)}
-        className="flex-row items-center bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg self-start mt-2"
+        className="flex-row items-center bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg self-start mt-2 max-w-full"
       >
         <Ionicons name="barcode-outline" size={14} color="#2563eb" />
-        <Text className="text-xs font-semibold text-brand-700 ml-1.5">
+        <Text className="text-xs font-semibold text-brand-700 ml-1.5 flex-1 shrink-1" numberOfLines={1}>
           {serial ? `Serial: ${serial} (${warranty})` : '+ Add Serial / Warranty'}
         </Text>
       </TouchableOpacity>

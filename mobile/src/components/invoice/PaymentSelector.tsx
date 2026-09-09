@@ -32,21 +32,22 @@ export const PaymentSelector: React.FC<PaymentSelectorProps> = ({
               key={mode}
               onPress={() => onSelectMode(mode)}
               activeOpacity={0.8}
-              className={`flex-1 mx-1 py-3 rounded-2xl border items-center justify-center ${
+              className={`flex-1 mx-0.5 py-2.5 px-1 rounded-xl border items-center justify-center min-w-0 ${
                 isSelected
-                  ? 'bg-slate-900 border-slate-900 shadow-sm'
+                  ? 'bg-slate-900 border-slate-900 shadow-xs'
                   : 'bg-white border-slate-200/90'
               }`}
             >
               <Ionicons
                 name={icon}
-                size={18}
+                size={17}
                 color={isSelected ? '#FFFFFF' : '#64748B'}
               />
               <Text
-                className={`text-xs font-bold mt-1 ${
+                className={`text-[11px] font-bold mt-1 ${
                   isSelected ? 'text-white' : 'text-slate-700'
                 }`}
+                numberOfLines={1}
               >
                 {label}
               </Text>

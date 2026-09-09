@@ -81,10 +81,16 @@ export const Button: React.FC<ButtonProps> = ({
       {loading ? (
         <ActivityIndicator size="small" color={spinnerColors[variant]} />
       ) : (
-        <View className="flex-row items-center justify-center">
-          {icon && iconPosition === 'left' && <View className="mr-2">{icon}</View>}
-          <Text className={`${textSizes[size]} ${textStyles[variant]}`}>{title}</Text>
-          {icon && iconPosition === 'right' && <View className="ml-2">{icon}</View>}
+        <View className="flex-row items-center justify-center shrink-1 px-1">
+          {icon && iconPosition === 'left' && <View className="mr-1.5 shrink-0">{icon}</View>}
+          <Text
+            className={`${textSizes[size]} ${textStyles[variant]} shrink-1`}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {title}
+          </Text>
+          {icon && iconPosition === 'right' && <View className="ml-1.5 shrink-0">{icon}</View>}
         </View>
       )}
     </TouchableOpacity>

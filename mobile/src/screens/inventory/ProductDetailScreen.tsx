@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, Alert, Modal, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Modal, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../../types/models';
@@ -95,23 +96,23 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right', 'bottom']}>
       {/* Header */}
       <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
-        <View className="flex-row items-center flex-1 mr-2">
+        <View className="flex-row items-center flex-1 min-w-0 mr-2">
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
-            className="p-1.5 bg-slate-100 rounded-xl mr-2.5"
+            className="p-1.5 bg-slate-100 rounded-xl mr-2.5 shrink-0"
           >
             <Ionicons name="arrow-back" size={20} color="#0f172a" />
           </TouchableOpacity>
-          <Text className="text-base font-black text-slate-900 tracking-tight" numberOfLines={1}>
+          <Text className="text-base font-black text-slate-900 tracking-tight flex-1" numberOfLines={1}>
             Item Details
           </Text>
         </View>
 
-        <View className="flex-row items-center">
+        <View className="flex-row items-center shrink-0">
           <TouchableOpacity
             onPress={() => setEditModalVisible(true)}
             activeOpacity={0.7}
@@ -129,42 +130,68 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <View className="flex-1 bg-surface-canvas">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {/* Main Product Card */}
         <View className="p-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs mb-4">
           <Text className="text-xl font-black text-slate-900 mb-1">{product.name}</Text>
-          <Text className="text-xs text-slate-500 font-medium mb-4">
+          <Text className="text-xs text-slate-500 font-medium mb-4" numberOfLines={1}>
             HSN: {product.hsnSacCode} • GST: {product.taxRate}%
           </Text>
 
           {/* Pricing Grid */}
-          <View className="flex-row justify-between mb-4">
-            <View className="flex-1 mr-2 bg-blue-50/70 p-3.5 rounded-2xl border border-blue-100">
-              <Text className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Sale Price</Text>
-              <Text className="text-xl font-black text-blue-900 mt-0.5">{formatRupees(product.salePrice)}</Text>
+          <View className="flex-row justify-between mb-4 gap-2">
+            <View className="flex-1 min-w-0 bg-blue-50/70 p-3.5 rounded-2xl border border-blue-100">
+              <Text className="text-[10px] font-bold text-blue-700 uppercase tracking-wider" numberOfLines={1}>
+                Sale Price
+              </Text>
+              <Text
+                className="text-xl font-black text-blue-900 mt-0.5"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatRupees(product.salePrice)}
+              </Text>
             </View>
 
-            <View className="flex-1 ml-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
-              <Text className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Purchase Price</Text>
-              <Text className="text-xl font-bold text-slate-800 mt-0.5">{formatRupees(product.purchasePrice)}</Text>
+            <View className="flex-1 min-w-0 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+              <Text className="text-[10px] font-bold text-slate-500 uppercase tracking-wider" numberOfLines={1}>
+                Purchase Price
+              </Text>
+              <Text
+                className="text-xl font-bold text-slate-800 mt-0.5"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatRupees(product.purchasePrice)}
+              </Text>
             </View>
           </View>
 
           {profitMargin !== null && (
             <View className="bg-emerald-50 border border-emerald-200/80 p-3 rounded-xl flex-row justify-between items-center mb-4">
-              <Text className="text-xs font-bold text-emerald-800">Estimated Gross Margin</Text>
-              <Text className="text-xs font-black text-emerald-700">~{profitMargin}% profit</Text>
+              <Text className="text-xs font-bold text-emerald-800 flex-1 min-w-0 mr-2" numberOfLines={1}>
+                Estimated Gross Margin
+              </Text>
+              <Text className="text-xs font-black text-emerald-700 shrink-0">~{profitMargin}% profit</Text>
             </View>
           )}
 
           {/* Stock Availability */}
           <View className="pt-3 border-t border-slate-100 flex-row justify-between items-center">
-            <View>
-              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider">Available Stock</Text>
-              <Text className="text-xs text-slate-500 mt-0.5">Threshold: {product.lowStockThreshold} {product.unitOfMeasure}</Text>
+            <View className="flex-1 min-w-0 mr-2">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider" numberOfLines={1}>
+                Available Stock
+              </Text>
+              <Text className="text-xs text-slate-500 mt-0.5" numberOfLines={1}>
+                Threshold: {product.lowStockThreshold} {product.unitOfMeasure}
+              </Text>
             </View>
-            <View className={`px-3 py-1.5 rounded-xl ${isLowStock ? 'bg-amber-50' : 'bg-emerald-50'}`}>
-              <Text className={`text-base font-black ${isLowStock ? 'text-amber-700' : 'text-emerald-700'}`}>
+            <View className={`px-3 py-1.5 rounded-xl shrink-0 ${isLowStock ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+              <Text
+                className={`text-base font-black ${isLowStock ? 'text-amber-700' : 'text-emerald-700'}`}
+                numberOfLines={1}
+              >
                 {product.stockQuantity} {product.unitOfMeasure}
               </Text>
             </View>
@@ -179,6 +206,7 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
           onPress={() => setEditModalVisible(true)}
         />
       </ScrollView>
+      </View>
 
       {/* Edit Product Modal */}
       <Modal visible={editModalVisible} animationType="slide" transparent>

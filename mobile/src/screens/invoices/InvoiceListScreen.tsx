@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, SafeAreaView, FlatList, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Transaction } from '../../types/models';
@@ -64,9 +65,9 @@ export const InvoiceListScreen = ({ navigation }: any) => {
         className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs"
       >
         <View className="flex-row justify-between items-start">
-          <View className="flex-row items-center flex-1 mr-2">
+          <View className="flex-row items-center flex-1 min-w-0 mr-2">
             <View
-              className={`w-10 h-10 rounded-xl items-center justify-center mr-3 ${
+              className={`w-10 h-10 rounded-xl items-center justify-center mr-3 shrink-0 ${
                 isExpense ? 'bg-rose-50 border border-rose-100' : 'bg-blue-50 border border-blue-100'
               }`}
             >
@@ -77,43 +78,46 @@ export const InvoiceListScreen = ({ navigation }: any) => {
               />
             </View>
 
-            <View className="flex-1">
+            <View className="flex-1 min-w-0">
               <View className="flex-row items-center">
-                <Text className="text-sm font-bold text-slate-900 mr-2" numberOfLines={1}>
+                <Text className="text-sm font-bold text-slate-900 mr-2 flex-1 shrink-1" numberOfLines={1}>
                   {isExpense
                     ? item.voidReason || item.invoiceNumber || 'Business Expense'
                     : item.invoiceNumber || 'DRAFT'}
                 </Text>
-                <Badge
-                  label={isExpense ? 'EXPENSE' : item.status}
-                  size="sm"
-                  variant={
-                    isExpense
-                      ? 'warning'
-                      : item.status === 'PAID'
-                      ? 'success'
-                      : item.status === 'PARTIAL'
-                      ? 'warning'
-                      : 'danger'
-                  }
-                />
+                <View className="shrink-0">
+                  <Badge
+                    label={isExpense ? 'EXPENSE' : item.status}
+                    size="sm"
+                    variant={
+                      isExpense
+                        ? 'warning'
+                        : item.status === 'PAID'
+                        ? 'success'
+                        : item.status === 'PARTIAL'
+                        ? 'warning'
+                        : 'danger'
+                    }
+                  />
+                </View>
               </View>
 
-              <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
+              <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1} ellipsizeMode="tail">
                 {isExpense ? 'Direct Cash Expense' : item.partyName || 'Walk-in Customer'} •{' '}
                 {formatDisplayDate(item.date)}
               </Text>
             </View>
           </View>
 
-          <View className="items-end">
+          <View className="items-end shrink-0 ml-2">
             <Text
               className={`text-sm font-black ${isExpense ? 'text-rose-600' : 'text-slate-900'}`}
+              numberOfLines={1}
             >
               {isExpense ? `- ${formatRupees(item.grandTotal)}` : formatRupees(item.grandTotal)}
             </Text>
             <Text className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
-              {item.paymentMode}
+              {item.paymentMode === 'BANK_TRANSFER' ? 'BANK' : item.paymentMode}
             </Text>
           </View>
         </View>
@@ -122,12 +126,12 @@ export const InvoiceListScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Top Header */}
       <View className="px-5 py-3.5 border-b border-slate-200/70 bg-white flex-row justify-between items-center shadow-xs">
-        <View>
-          <Text className="text-xl font-black text-slate-900 tracking-tight">Transactions</Text>
-          <Text className="text-xs text-slate-500 font-medium mt-0.5">
+        <View className="flex-1 min-w-0 mr-2">
+          <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>Transactions</Text>
+          <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
             {salesCount} Sales • {expenseCount} Expenses
           </Text>
         </View>
@@ -135,12 +139,14 @@ export const InvoiceListScreen = ({ navigation }: any) => {
         <TouchableOpacity
           onPress={() => navigation.navigate('CreateInvoice')}
           activeOpacity={0.85}
-          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm"
+          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm shrink-0"
         >
           <Ionicons name="add" size={17} color="#fff" />
           <Text className="text-white font-bold text-xs ml-1 tracking-wide">NEW BILL</Text>
         </TouchableOpacity>
       </View>
+
+      <View className="flex-1 bg-surface-canvas">
 
       {/* Segmented Filter Pills */}
       <View className="flex-row bg-slate-200/60 p-1 mx-4 mt-3 rounded-2xl">
@@ -158,7 +164,7 @@ export const InvoiceListScreen = ({ navigation }: any) => {
               key={tab}
               onPress={() => setActiveTab(tab)}
               activeOpacity={0.8}
-              className={`flex-1 py-2 rounded-xl items-center justify-center ${
+              className={`flex-1 py-2 px-1 rounded-xl items-center justify-center min-w-0 ${
                 isSelected ? 'bg-white shadow-xs' : ''
               }`}
             >
@@ -166,6 +172,9 @@ export const InvoiceListScreen = ({ navigation }: any) => {
                 className={`text-xs font-bold ${
                   isSelected ? 'text-slate-900' : 'text-slate-500'
                 }`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {label}
               </Text>
@@ -211,6 +220,7 @@ export const InvoiceListScreen = ({ navigation }: any) => {
           </View>
         }
       />
+      </View>
     </SafeAreaView>
   );
 };

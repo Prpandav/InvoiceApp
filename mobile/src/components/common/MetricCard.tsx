@@ -56,21 +56,26 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         )}
       </View>
 
-      <Text className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+      <Text className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1" numberOfLines={1}>
         {title}
       </Text>
-      <Text className="text-xl font-bold text-slate-900 tracking-tight" numberOfLines={1}>
+      <Text
+        className="text-lg font-black text-slate-900 tracking-tight"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
         {value}
       </Text>
       {subtitle && (
-        <Text className="text-[11px] font-medium text-slate-400 mt-1" numberOfLines={1}>
+        <Text className="text-[11px] font-medium text-slate-400 mt-1" numberOfLines={1} ellipsizeMode="tail">
           {subtitle}
         </Text>
       )}
     </>
   );
 
-  const containerClasses = `bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs ${className}`;
+  const containerClasses = `bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs ${className}`;
 
   if (onPress) {
     return (

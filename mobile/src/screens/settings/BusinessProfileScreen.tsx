@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, SafeAreaView, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../database/sqlite';
@@ -117,7 +118,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right', 'bottom']}>
       {/* Top Header */}
       <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
         <TouchableOpacity
@@ -131,7 +132,8 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         <View className="w-8" />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <View className="flex-1 bg-surface-canvas">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {/* Shop Profile Section */}
         <View className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs mb-4">
           <View className="flex-row items-center mb-3">
@@ -198,6 +200,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      </View>
     </SafeAreaView>
   );
 };

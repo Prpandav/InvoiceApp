@@ -50,8 +50,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onClose, onSuccess }) 
     <View className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg">
       {/* Modal Header */}
       <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
-        <Text className="text-lg font-bold text-ink-primary">Record Shop Expense</Text>
-        <Button title="Close" variant="secondary" onPress={onClose} />
+        <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
+          Record Shop Expense
+        </Text>
+        <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
@@ -87,17 +89,21 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onClose, onSuccess }) 
 
         {/* Payment Mode Selector */}
         <Text className="text-xs font-bold text-ink-secondary uppercase mb-2">Paid Via</Text>
-        <View className="flex-row mb-4">
+        <View className="flex-row mb-4 gap-1.5">
           {(['CASH', 'UPI', 'BANK_TRANSFER'] as PaymentMode[]).map((mode) => (
             <TouchableOpacity
               key={mode}
               onPress={() => setPaymentMode(mode)}
-              className={`flex-1 mx-1 py-2.5 rounded-xl border items-center ${
+              className={`flex-1 min-w-0 py-2.5 px-1 rounded-xl border items-center ${
                 paymentMode === mode ? 'bg-brand-600 border-brand-600' : 'bg-white border-slate-200'
               }`}
             >
-              <Text className={`text-xs font-bold ${paymentMode === mode ? 'text-white' : 'text-ink-primary'}`}>
-                {mode}
+              <Text
+                className={`text-xs font-bold ${paymentMode === mode ? 'text-white' : 'text-ink-primary'}`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {mode === 'BANK_TRANSFER' ? 'BANK' : mode}
               </Text>
             </TouchableOpacity>
           ))}

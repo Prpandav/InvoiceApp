@@ -2,12 +2,12 @@ import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  SafeAreaView,
   ScrollView,
   TouchableOpacity,
   Modal,
   RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
@@ -163,7 +163,7 @@ export const DashboardScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Top App Bar */}
       <View className="px-5 py-3.5 bg-white border-b border-slate-200/70 flex-row justify-between items-center shadow-xs">
         <View className="flex-1 mr-3">
@@ -190,11 +190,12 @@ export const DashboardScreen = ({ navigation }: any) => {
         </View>
       </View>
 
-      <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
-      >
+      <View className="flex-1 bg-surface-canvas">
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
+        >
         {/* Deep Slate Hero Card: Inflow & Cash Drawer */}
         <View className="bg-slate-900 rounded-3xl p-5 shadow-xl shadow-slate-900/30 mb-4 border border-slate-800">
           <View className="flex-row justify-between items-center mb-2">
@@ -211,29 +212,34 @@ export const DashboardScreen = ({ navigation }: any) => {
             </View>
           </View>
 
-          <Text className="text-3xl font-black text-white tracking-tight mt-1">
+          <Text
+            className="text-3xl font-black text-white tracking-tight mt-1"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+          >
             {formatRupees(todayCollections)}
           </Text>
 
           {/* Cash & UPI Inflow Pills */}
           <View className="mt-4 pt-3 border-t border-slate-800/90 flex-row justify-between">
-            <View className="flex-1 mr-2 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center">
-              <View className="w-7 h-7 rounded-lg bg-emerald-500/20 items-center justify-center mr-2">
+            <View className="flex-1 mr-1.5 bg-slate-800/70 p-2 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
+              <View className="w-7 h-7 rounded-lg bg-emerald-500/20 items-center justify-center mr-2 shrink-0">
                 <Ionicons name="cash-outline" size={15} color="#34d399" />
               </View>
-              <View>
-                <Text className="text-[10px] font-semibold text-slate-400 uppercase">Cash In</Text>
-                <Text className="text-xs font-bold text-emerald-400">{formatRupees(todayCash)}</Text>
+              <View className="flex-1 min-w-0">
+                <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>Cash In</Text>
+                <Text className="text-xs font-bold text-emerald-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayCash)}</Text>
               </View>
             </View>
 
-            <View className="flex-1 ml-2 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center">
-              <View className="w-7 h-7 rounded-lg bg-blue-500/20 items-center justify-center mr-2">
+            <View className="flex-1 ml-1.5 bg-slate-800/70 p-2 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
+              <View className="w-7 h-7 rounded-lg bg-blue-500/20 items-center justify-center mr-2 shrink-0">
                 <Ionicons name="qr-code-outline" size={15} color="#60a5fa" />
               </View>
-              <View>
-                <Text className="text-[10px] font-semibold text-slate-400 uppercase">UPI / QR</Text>
-                <Text className="text-xs font-bold text-blue-400">{formatRupees(todayUpi)}</Text>
+              <View className="flex-1 min-w-0">
+                <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>UPI / QR</Text>
+                <Text className="text-xs font-bold text-blue-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayUpi)}</Text>
               </View>
             </View>
           </View>
@@ -244,10 +250,10 @@ export const DashboardScreen = ({ navigation }: any) => {
           <TouchableOpacity
             onPress={() => navigation.navigate('CreateInvoice')}
             activeOpacity={0.85}
-            className="flex-1 mr-2 bg-brand-600 active:bg-brand-700 h-14 rounded-2xl p-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20"
+            className="flex-1 mr-1.5 bg-brand-600 active:bg-brand-700 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20"
           >
-            <Ionicons name="receipt" size={20} color="#FFFFFF" />
-            <Text className="text-white font-bold text-sm ml-2 tracking-wide">
+            <Ionicons name="receipt" size={18} color="#FFFFFF" className="shrink-0" />
+            <Text className="text-white font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
               + NEW BILL
             </Text>
           </TouchableOpacity>
@@ -255,11 +261,11 @@ export const DashboardScreen = ({ navigation }: any) => {
           <TouchableOpacity
             onPress={() => setZReportVisible(true)}
             activeOpacity={0.85}
-            className="flex-1 ml-2 bg-white active:bg-slate-50 border border-slate-200/90 h-14 rounded-2xl p-3.5 flex-row items-center justify-center shadow-xs"
+            className="flex-1 ml-1.5 bg-white active:bg-slate-50 border border-slate-200/90 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-xs"
           >
-            <Ionicons name="analytics-outline" size={20} color="#0F172A" />
-            <Text className="text-slate-900 font-bold text-sm ml-2 tracking-wide">
-              DAY END REPORT
+            <Ionicons name="analytics-outline" size={18} color="#0F172A" className="shrink-0" />
+            <Text className="text-slate-900 font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
+              DAY SUMMARY
             </Text>
           </TouchableOpacity>
         </View>
@@ -367,39 +373,41 @@ export const DashboardScreen = ({ navigation }: any) => {
                 activeOpacity={0.75}
                 className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs flex-row justify-between items-center"
               >
-                <View className="flex-row items-center flex-1 mr-2">
-                  <View className="w-10 h-10 rounded-xl bg-slate-100 items-center justify-center mr-3 border border-slate-200/50">
+                <View className="flex-row items-center flex-1 min-w-0 mr-2">
+                  <View className="w-10 h-10 rounded-xl bg-slate-100 items-center justify-center mr-3 border border-slate-200/50 shrink-0">
                     <Text className="text-xs font-black text-slate-700">{initials}</Text>
                   </View>
-                  <View className="flex-1">
+                  <View className="flex-1 min-w-0">
                     <View className="flex-row items-center">
-                      <Text className="text-sm font-bold text-slate-900 mr-2">
+                      <Text className="text-sm font-bold text-slate-900 mr-2 flex-1 shrink-1" numberOfLines={1}>
                         {item.invoiceNumber || 'BILL'}
                       </Text>
-                      <Badge
-                        label={item.status}
-                        size="sm"
-                        variant={
-                          item.status === 'PAID'
-                            ? 'success'
-                            : item.status === 'PARTIAL'
-                            ? 'warning'
-                            : 'danger'
-                        }
-                      />
+                      <View className="shrink-0">
+                        <Badge
+                          label={item.status}
+                          size="sm"
+                          variant={
+                            item.status === 'PAID'
+                              ? 'success'
+                              : item.status === 'PARTIAL'
+                              ? 'warning'
+                              : 'danger'
+                          }
+                        />
+                      </View>
                     </View>
-                    <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
+                    <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1} ellipsizeMode="tail">
                       {item.partyName || 'Walk-in Customer'} • {formatDisplayDate(item.date)}
                     </Text>
                   </View>
                 </View>
 
-                <View className="items-end">
+                <View className="items-end shrink-0 ml-2">
                   <Text className="text-sm font-black text-slate-900">
                     {formatRupees(item.grandTotal)}
                   </Text>
                   <Text className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
-                    {item.paymentMode}
+                    {item.paymentMode === 'BANK_TRANSFER' ? 'BANK' : item.paymentMode}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -407,6 +415,7 @@ export const DashboardScreen = ({ navigation }: any) => {
           })
         )}
       </ScrollView>
+      </View>
 
       {/* Expense Modal */}
       <Modal visible={expenseModalVisible} animationType="slide" transparent>

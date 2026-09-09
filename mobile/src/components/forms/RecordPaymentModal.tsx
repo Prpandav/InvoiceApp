@@ -58,11 +58,11 @@ export const RecordPaymentModal: React.FC<Props> = ({
     <View className="flex-1 justify-end bg-black/50">
       <View className="bg-white p-5 rounded-t-3xl">
         <View className="flex-row justify-between items-center mb-4">
-          <View>
-            <Text className="text-lg font-bold text-ink-primary">Receive Payment</Text>
-            <Text className="text-xs text-ink-secondary">{partyName}</Text>
+          <View className="flex-1 min-w-0 mr-2">
+            <Text className="text-lg font-bold text-ink-primary" numberOfLines={1}>Receive Payment</Text>
+            <Text className="text-xs text-ink-secondary" numberOfLines={1}>{partyName}</Text>
           </View>
-          <TouchableOpacity onPress={onClose}>
+          <TouchableOpacity onPress={onClose} className="shrink-0 p-1">
             <Ionicons name="close-circle" size={24} color="#64748b" />
           </TouchableOpacity>
         </View>
@@ -85,12 +85,12 @@ export const RecordPaymentModal: React.FC<Props> = ({
         />
 
         <Text className="text-xs text-ink-secondary mb-2">Payment Mode</Text>
-        <View className="flex-row justify-between mb-6">
+        <View className="flex-row justify-between mb-6 gap-1.5">
           {(['CASH', 'UPI', 'BANK_TRANSFER'] as PaymentMode[]).map((mode) => (
             <TouchableOpacity
               key={mode}
               onPress={() => setPaymentMode(mode)}
-              className={`flex-1 mx-1 py-2 rounded-lg items-center border ${paymentMode === mode
+              className={`flex-1 min-w-0 py-2 px-1 rounded-lg items-center border ${paymentMode === mode
                   ? 'bg-brand-50 border-brand-600'
                   : 'bg-white border-slate-200'
                 }`}
@@ -98,8 +98,10 @@ export const RecordPaymentModal: React.FC<Props> = ({
               <Text
                 className={`text-xs font-bold ${paymentMode === mode ? 'text-brand-600' : 'text-ink-secondary'
                   }`}
+                numberOfLines={1}
+                adjustsFontSizeToFit
               >
-                {mode}
+                {mode === 'BANK_TRANSFER' ? 'BANK' : mode}
               </Text>
             </TouchableOpacity>
           ))}

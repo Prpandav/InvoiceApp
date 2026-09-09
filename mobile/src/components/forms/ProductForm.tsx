@@ -49,17 +49,19 @@ export const ProductForm: React.FC<ProductFormProps> = ({ onClose, onSuccess }) 
   return (
     <View className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg">
       <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
-        <Text className="text-lg font-bold text-ink-primary">Add Product</Text>
-        <Button title="Close" variant="secondary" onPress={onClose} />
+        <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
+          Add Product
+        </Text>
+        <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         
         <Input label="Item Name *" placeholder="e.g. Exide Battery 12V" value={name} onChangeText={setName} />
-        <View className="flex-row justify-between">
-          <View className="flex-1 mr-2">
+        <View className="flex-row justify-between gap-2">
+          <View className="flex-1 min-w-0">
              <Input label="HSN/SAC Code *" placeholder="8507" value={hsn} onChangeText={setHsn} keyboardType="number-pad" />
           </View>
-          <View className="flex-1 ml-2">
+          <View className="flex-1 min-w-0">
              <Input label="Tax Rate (%)" placeholder="18" value={taxRate} onChangeText={setTaxRate} keyboardType="numeric" />
           </View>
         </View>

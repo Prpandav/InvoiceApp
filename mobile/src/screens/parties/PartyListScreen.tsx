@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, SafeAreaView, FlatList, TouchableOpacity, Modal, TextInput, Linking } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Modal, TextInput, Linking, ScrollView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Party } from '../../types/models';
@@ -29,38 +30,27 @@ export const PartyListScreen = ({ navigation }: any) => {
 
   const filteredParties = useMemo(() => {
     return parties.filter((p) => {
-      const matchesFilter =
-        activeFilter === 'ALL'
-          ? true
-          : activeFilter === 'DUE'
-          ? p.balance > 0
-          : p.partyType === activeFilter;
-
-      const q = searchQuery.toLowerCase();
       const matchesSearch =
         !searchQuery ||
-        p.name.toLowerCase().includes(q) ||
-        (p.phoneNumber && p.phoneNumber.includes(q)) ||
-        (p.gstin && p.gstin.toLowerCase().includes(q));
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.phoneNumber && p.phoneNumber.includes(searchQuery));
 
-      return matchesFilter && matchesSearch;
+      if (!matchesSearch) return false;
+
+      if (activeFilter === 'DUE') return p.balance > 0;
+      if (activeFilter === 'CUSTOMER') return p.partyType === 'CUSTOMER';
+      if (activeFilter === 'SUPPLIER') return p.partyType === 'SUPPLIER';
+      return true;
     });
-  }, [parties, activeFilter, searchQuery]);
+  }, [parties, searchQuery, activeFilter]);
 
   const totalReceivable = useMemo(() => {
-    return parties
-      .filter((p) => p.balance > 0)
-      .reduce((acc, p) => acc + p.balance, 0);
+    return parties.reduce((acc, p) => (p.balance > 0 ? acc + p.balance : acc), 0);
   }, [parties]);
 
   const renderItem = ({ item }: { item: Party }) => {
     const isDue = item.balance > 0;
-    const initials = item.name
-      .split(' ')
-      .map((n) => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
+    const initials = item.name.slice(0, 2).toUpperCase();
 
     return (
       <TouchableOpacity
@@ -68,9 +58,9 @@ export const PartyListScreen = ({ navigation }: any) => {
         activeOpacity={0.75}
         className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 flex-row justify-between items-center shadow-xs"
       >
-        <View className="flex-row items-center flex-1 mr-3">
+        <View className="flex-row items-center flex-1 min-w-0 mr-3">
           <View
-            className={`w-11 h-11 rounded-2xl items-center justify-center mr-3 border ${
+            className={`w-11 h-11 rounded-2xl items-center justify-center mr-3 border shrink-0 ${
               isDue ? 'bg-rose-50 border-rose-100' : 'bg-blue-50 border-blue-100'
             }`}
           >
@@ -83,29 +73,34 @@ export const PartyListScreen = ({ navigation }: any) => {
             </Text>
           </View>
 
-          <View className="flex-1">
+          <View className="flex-1 min-w-0">
             <View className="flex-row items-center">
-              <Text className="text-sm font-bold text-slate-900 mr-2" numberOfLines={1}>
+              <Text className="text-sm font-bold text-slate-900 mr-2 flex-1 shrink-1" numberOfLines={1}>
                 {item.name}
               </Text>
-              <Badge
-                label={item.partyType === 'CUSTOMER' ? 'Customer' : 'Supplier'}
-                size="sm"
-                variant={item.partyType === 'CUSTOMER' ? 'brand' : 'warning'}
-                showDot={false}
-              />
+              <View className="shrink-0">
+                <Badge
+                  label={item.partyType === 'CUSTOMER' ? 'Customer' : 'Supplier'}
+                  size="sm"
+                  variant={item.partyType === 'CUSTOMER' ? 'brand' : 'warning'}
+                  showDot={false}
+                />
+              </View>
             </View>
-            <Text className="text-xs text-slate-500 font-medium mt-0.5">
+            <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
               {item.phoneNumber ? `📞 ${item.phoneNumber}` : 'No phone number'}
             </Text>
           </View>
         </View>
 
-        <View className="items-end">
+        <View className="items-end shrink-0 ml-2">
           <Text
             className={`text-base font-black ${
               isDue ? 'text-rose-600' : item.balance < 0 ? 'text-emerald-600' : 'text-slate-500'
             }`}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
             {formatRupees(Math.abs(item.balance))}
           </Text>
@@ -118,53 +113,62 @@ export const PartyListScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-surface-canvas">
+    <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Header */}
       <View className="px-5 py-3.5 border-b border-slate-200/70 bg-white flex-row justify-between items-center shadow-xs">
-        <View>
-          <Text className="text-xl font-black text-slate-900 tracking-tight">Khata / Parties</Text>
-          <Text className="text-xs text-slate-500 font-medium mt-0.5">
+        <View className="flex-1 min-w-0 mr-2">
+          <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>Khata / Parties</Text>
+          <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
             {parties.length} Contacts • Total Udhar: {formatRupees(totalReceivable)}
           </Text>
         </View>
         <TouchableOpacity
           onPress={() => setModalVisible(true)}
           activeOpacity={0.85}
-          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm"
+          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm shrink-0"
         >
           <Ionicons name="person-add" size={16} color="#fff" />
           <Text className="text-white font-bold text-xs ml-1.5 tracking-wide">ADD CONTACT</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Segmented Filter Pills */}
-      <View className="flex-row bg-slate-200/60 p-1 mx-4 mt-3 rounded-2xl">
-        {[
-          { key: 'ALL', label: 'All' },
-          { key: 'DUE', label: 'Pending Udhar' },
-          { key: 'CUSTOMER', label: 'Customers' },
-          { key: 'SUPPLIER', label: 'Suppliers' },
-        ].map(({ key, label }) => {
-          const isSelected = activeFilter === key;
-          return (
-            <TouchableOpacity
-              key={key}
-              onPress={() => setActiveFilter(key as FilterType)}
-              activeOpacity={0.8}
-              className={`flex-1 py-2 rounded-xl items-center justify-center ${
-                isSelected ? 'bg-white shadow-xs' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  isSelected ? 'text-slate-900' : 'text-slate-500'
+      <View className="flex-1 bg-surface-canvas">
+        <View className="mt-3">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16 }}
+            className="flex-row"
+          >
+          {[
+            { key: 'ALL', label: `All (${parties.length})` },
+            { key: 'DUE', label: 'Pending Udhar' },
+            { key: 'CUSTOMER', label: 'Customers' },
+            { key: 'SUPPLIER', label: 'Suppliers' },
+          ].map(({ key, label }) => {
+            const isSelected = activeFilter === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => setActiveFilter(key as FilterType)}
+                activeOpacity={0.8}
+                className={`px-3.5 py-2 mr-2 rounded-xl border ${
+                  isSelected
+                    ? 'bg-slate-900 border-slate-900 shadow-xs'
+                    : 'bg-white border-slate-200'
                 }`}
               >
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+                <Text
+                  className={`text-xs font-bold ${
+                    isSelected ? 'text-white' : 'text-slate-600'
+                  }`}
+                >
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       {/* Search Input */}
@@ -204,6 +208,7 @@ export const PartyListScreen = ({ navigation }: any) => {
           </View>
         }
       />
+      </View>
 
       <Modal visible={isModalVisible} animationType="slide" transparent>
         <PartyForm
