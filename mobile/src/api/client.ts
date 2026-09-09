@@ -26,7 +26,7 @@ function getBaseUrl(): string {
   }
 
   // 3. Fallback to computer's local Wi-Fi IP (works over same Wi-Fi and USB)
-  return 'http://192.168.1.53:5000/api/v1';
+  return 'http://localhost:5000/api/v1';
 }
 
 const BASE_URL = getBaseUrl();

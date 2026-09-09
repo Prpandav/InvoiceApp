@@ -1,10 +1,22 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, SafeAreaView, TouchableOpacity, Modal, FlatList, Alert, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  SafeAreaView,
+  TouchableOpacity,
+  Modal,
+  FlatList,
+  Alert,
+  ScrollView,
+  Linking,
+  Share,
+} from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Party, Transaction, PartyType } from '../../types/models';
 import { partyDao } from '../../database/dao/partyDao';
 import { transactionDao } from '../../database/dao/transactionDao';
+import { useAuth } from '../../context/AuthContext';
 import { formatRupees } from '../../utils/currency';
 import { formatDisplayDate } from '../../utils/dates';
 import { isValidIndianPhone, isValidGSTIN, extractStateCodeFromGSTIN } from '../../utils/phone';
@@ -14,6 +26,7 @@ import { RecordPaymentModal } from '../../components/forms/RecordPaymentModal';
 
 export const PartyLedgerScreen = ({ route, navigation }: any) => {
   const { partyId } = route.params;
+  const { activeBusiness } = useAuth();
   const [party, setParty] = useState<Party | null>(null);
   const [history, setHistory] = useState<Transaction[]>([]);
   const [isPaymentModalVisible, setPaymentModalVisible] = useState(false);
@@ -48,6 +61,37 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
   if (!party) return null;
 
   const isDue = party.balance > 0;
+
+  const handleCall = () => {
+    if (party.phoneNumber) {
+      Linking.openURL(`tel:${party.phoneNumber}`);
+    } else {
+      Alert.alert('No Phone', 'This party does not have a phone number saved.');
+    }
+  };
+
+  const handleWhatsAppReminder = async () => {
+    const balanceText = formatRupees(Math.abs(party.balance));
+    const storeName = activeBusiness?.businessName || 'our store';
+    const message = `Namaste ${party.name}, this is a gentle reminder from ${storeName} regarding your outstanding balance of ${balanceText}. Please clear it at your earliest convenience. Thank you!`;
+
+    try {
+      if (party.phoneNumber) {
+        const cleanPhone = party.phoneNumber.replace(/[^0-9]/g, '');
+        const phoneWithCountry = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+        const url = `whatsapp://send?phone=${phoneWithCountry}&text=${encodeURIComponent(message)}`;
+        const canOpen = await Linking.canOpenURL(url);
+        if (canOpen) {
+          await Linking.openURL(url);
+          return;
+        }
+      }
+      // Fallback to system share
+      await Share.share({ message });
+    } catch (err) {
+      Alert.alert('Reminder Error', 'Could not open WhatsApp reminder.');
+    }
+  };
 
   const handleGstinChange = (text: string) => {
     setEditGstin(text);
@@ -121,76 +165,95 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
     const isPaymentIn = item.transactionType === 'PAYMENT_IN';
 
     return (
-      <TouchableOpacity
-        onPress={() => {
-          if (!isPaymentIn) {
-            navigation.navigate('InvoiceDetail', { transactionId: item.id });
-          }
-        }}
-        activeOpacity={isPaymentIn ? 1 : 0.7}
-        className="bg-white p-3.5 mb-2 rounded-xl border border-slate-200 flex-row justify-between items-center"
-      >
-        <View className="flex-1 mr-2">
-          <View className="flex-row items-center">
-            <Ionicons
-              name={isPaymentIn ? 'arrow-down-circle' : 'receipt-outline'}
-              size={18}
-              color={isPaymentIn ? '#059669' : '#2563eb'}
-            />
-            <Text className="text-sm font-bold text-ink-primary ml-1.5">
-              {isPaymentIn
-                ? item.voidReason || item.invoiceNumber || 'Payment In'
-                : item.invoiceNumber || 'Sale Invoice'}
+      <View className={`mb-3 flex-row ${isPaymentIn ? 'justify-start' : 'justify-end'}`}>
+        <TouchableOpacity
+          onPress={() => {
+            if (!isPaymentIn) {
+              navigation.navigate('InvoiceDetail', { transactionId: item.id });
+            }
+          }}
+          activeOpacity={isPaymentIn ? 1 : 0.75}
+          className={`max-w-[85%] p-3.5 rounded-2xl border shadow-xs ${
+            isPaymentIn
+              ? 'bg-emerald-50/80 border-emerald-200/80 rounded-tl-sm'
+              : 'bg-white border-slate-200/90 rounded-tr-sm'
+          }`}
+        >
+          <View className="flex-row items-center justify-between mb-1">
+            <View className="flex-row items-center mr-2">
+              <Ionicons
+                name={isPaymentIn ? 'arrow-down-circle' : 'receipt-outline'}
+                size={16}
+                color={isPaymentIn ? '#059669' : '#2563eb'}
+              />
+              <Text
+                className={`text-xs font-bold ml-1.5 ${
+                  isPaymentIn ? 'text-emerald-900' : 'text-slate-900'
+                }`}
+              >
+                {isPaymentIn
+                  ? 'Payment Received (Jama)'
+                  : item.invoiceNumber || 'Sale Invoice (Udhar)'}
+              </Text>
+            </View>
+            <Text className="text-[10px] text-slate-400 font-medium">
+              {formatDisplayDate(item.date)}
             </Text>
           </View>
-          <Text className="text-xs text-ink-secondary mt-0.5">
-            {formatDisplayDate(item.date)} • Mode: {item.paymentMode}
-          </Text>
-        </View>
 
-        <View className="items-end">
-          <Text
-            className={`text-sm font-bold ${isPaymentIn ? 'text-emerald-600' : 'text-ink-primary'
+          <View className="flex-row justify-between items-baseline mt-1">
+            <Text
+              className={`text-lg font-black ${
+                isPaymentIn ? 'text-emerald-700' : 'text-slate-900'
               }`}
-          >
-            {isPaymentIn ? `+ ${formatRupees(item.grandTotal)}` : formatRupees(item.grandTotal)}
-          </Text>
-          <Text className="text-[10px] uppercase font-bold text-ink-secondary">
-            {isPaymentIn ? 'Received' : item.status}
-          </Text>
-        </View>
-      </TouchableOpacity>
+            >
+              {isPaymentIn ? `+ ${formatRupees(item.grandTotal)}` : formatRupees(item.grandTotal)}
+            </Text>
+            <Text className="text-[10px] font-bold text-slate-400 uppercase ml-3">
+              Mode: {item.paymentMode}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
     );
   };
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
       {/* Header */}
-      <View className="p-4 border-b border-slate-200 bg-white flex-row items-center justify-between">
+      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
         <View className="flex-row items-center flex-1 mr-2">
-          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
-            <Ionicons name="arrow-back" size={24} color="#0f172a" />
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+            className="p-1.5 bg-slate-100 rounded-xl mr-2.5"
+          >
+            <Ionicons name="arrow-back" size={20} color="#0f172a" />
           </TouchableOpacity>
           <View className="flex-1">
-            <Text className="text-lg font-bold text-ink-primary" numberOfLines={1}>
+            <Text className="text-base font-black text-slate-900 tracking-tight" numberOfLines={1}>
               {party.name}
             </Text>
-            <Text className="text-xs text-ink-secondary">{party.phoneNumber || 'No phone'}</Text>
+            <Text className="text-xs text-slate-500 font-medium">
+              {party.phoneNumber ? `📞 ${party.phoneNumber}` : 'No phone'}
+            </Text>
           </View>
         </View>
 
-        <View className="flex-row">
+        <View className="flex-row items-center">
           <TouchableOpacity
             onPress={() => setEditModalVisible(true)}
-            className="p-2 mr-1 bg-slate-100 rounded-lg"
+            activeOpacity={0.7}
+            className="p-2 bg-slate-100 rounded-xl mr-2"
           >
-            <Ionicons name="pencil" size={18} color="#2563eb" />
+            <Ionicons name="pencil" size={17} color="#2563eb" />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleDelete}
-            className="p-2 bg-rose-50 rounded-lg"
+            activeOpacity={0.7}
+            className="p-2 bg-rose-50 rounded-xl"
           >
-            <Ionicons name="trash-outline" size={18} color="#e11d48" />
+            <Ionicons name="trash-outline" size={17} color="#e11d48" />
           </TouchableOpacity>
         </View>
       </View>
@@ -199,40 +262,90 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
         data={history}
         keyExtractor={(item) => item.id}
         renderItem={renderHistoryItem}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
         ListHeaderComponent={
-          /* Balance Card Header */
-          <View className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm items-center mb-5">
-            <Text className="text-xs font-semibold text-ink-secondary mb-1 uppercase tracking-wider">
-              Net Outstanding Balance
-            </Text>
-            <Text className={`text-3xl font-bold ${isDue ? 'text-rose-600' : 'text-emerald-600'}`}>
-              {formatRupees(Math.abs(party.balance))}
-            </Text>
-            <Text className="text-xs text-ink-secondary mt-1">
-              {isDue ? 'Customer owes you' : party.balance < 0 ? 'You owe customer' : 'All Settled'}
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => setPaymentModalVisible(true)}
-              className="mt-4 bg-emerald-50 border border-emerald-200 px-6 py-2.5 rounded-xl flex-row items-center active:bg-emerald-100"
-            >
-              <Ionicons name="cash-outline" size={18} color="#059669" />
-              <Text className="ml-1.5 font-bold text-xs text-emerald-800 uppercase">
-                Receive Payment
+          <View className="mb-4">
+            {/* Net Balance Hero Card */}
+            <View className="p-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs items-center mb-3">
+              <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                Net Outstanding Balance
               </Text>
-            </TouchableOpacity>
+              <Text
+                className={`text-3xl font-black tracking-tight ${
+                  isDue ? 'text-rose-600' : party.balance < 0 ? 'text-emerald-600' : 'text-slate-800'
+                }`}
+              >
+                {formatRupees(Math.abs(party.balance))}
+              </Text>
+              <Text className="text-xs font-semibold text-slate-500 mt-1">
+                {isDue ? 'Customer owes you' : party.balance < 0 ? 'You owe customer' : 'Account Settled'}
+              </Text>
+
+              {/* Action Buttons: Call & WhatsApp Reminder */}
+              <View className="flex-row mt-4 w-full justify-between">
+                <TouchableOpacity
+                  onPress={handleCall}
+                  activeOpacity={0.75}
+                  className="flex-1 mr-2 bg-slate-100 active:bg-slate-200 py-3 rounded-2xl flex-row items-center justify-center border border-slate-200/70"
+                >
+                  <Ionicons name="call-outline" size={17} color="#0F172A" />
+                  <Text className="font-bold text-xs text-slate-900 ml-1.5 uppercase">Call</Text>
+                </TouchableOpacity>
+
+                {isDue && (
+                  <TouchableOpacity
+                    onPress={handleWhatsAppReminder}
+                    activeOpacity={0.75}
+                    className="flex-1 ml-2 bg-emerald-50 active:bg-emerald-100 py-3 rounded-2xl flex-row items-center justify-center border border-emerald-200/80"
+                  >
+                    <Ionicons name="logo-whatsapp" size={17} color="#059669" />
+                    <Text className="font-bold text-xs text-emerald-800 ml-1.5 uppercase">
+                      Send Reminder
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            {/* Transaction Timeline Divider */}
+            <View className="flex-row items-center my-2">
+              <View className="flex-1 h-[1px] bg-slate-200/80" />
+              <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3">
+                Ledger Activity
+              </Text>
+              <View className="flex-1 h-[1px] bg-slate-200/80" />
+            </View>
           </View>
         }
         ListEmptyComponent={
-          <View className="p-10 items-center">
+          <View className="p-10 items-center bg-white rounded-3xl border border-dashed border-slate-200 mt-2">
             <Ionicons name="document-text-outline" size={40} color="#cbd5e1" />
-            <Text className="text-center text-ink-secondary mt-2 text-xs">
-              No bills or payment history for this customer.
+            <Text className="text-center text-slate-400 font-medium mt-2 text-xs">
+              No transactions recorded with this party yet.
             </Text>
           </View>
         }
       />
+
+      {/* Sticky Bottom Dock: Receive Payment & New Bill */}
+      <View className="absolute bottom-0 left-0 right-0 p-4 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row">
+        <View className="flex-1 mr-2">
+          <Button
+            title="Receive Payment"
+            variant="success"
+            icon={<Ionicons name="cash-outline" size={18} color="#fff" />}
+            onPress={() => setPaymentModalVisible(true)}
+          />
+        </View>
+        <View className="flex-1 ml-2">
+          <Button
+            title="+ New Bill"
+            variant="dark"
+            icon={<Ionicons name="receipt-outline" size={18} color="#fff" />}
+            onPress={() => navigation.navigate('CreateInvoice')}
+          />
+        </View>
+      </View>
 
       {/* Record Payment Modal */}
       <Modal visible={isPaymentModalVisible} animationType="slide" transparent>
@@ -249,23 +362,23 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
 
       {/* Edit Party Modal */}
       <Modal visible={editModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white p-5 rounded-t-3xl max-h-[85%]">
+        <View className="flex-1 justify-end bg-black/60">
+          <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-lg font-bold text-ink-primary">Edit Party</Text>
-              <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                <Ionicons name="close-circle" size={24} color="#64748b" />
+              <Text className="text-lg font-black text-slate-900 tracking-tight">Edit Contact</Text>
+              <TouchableOpacity onPress={() => setEditModalVisible(false)} className="p-1">
+                <Ionicons name="close-circle" size={24} color="#94a3b8" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView>
-              <Input label="Party Name *" value={editName} onChangeText={setEditName} />
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Input label="Contact Name *" value={editName} onChangeText={setEditName} />
               <Input label="Phone Number" value={editPhone} onChangeText={setEditPhone} keyboardType="phone-pad" />
               <Input label="GSTIN" value={editGstin} onChangeText={handleGstinChange} autoCapitalize="characters" />
               <Input label="State Code" value={editStateCode} onChangeText={setEditStateCode} keyboardType="number-pad" />
               <Input label="Address" value={editAddress} onChangeText={setEditAddress} multiline />
 
-              <View className="mt-4 pb-6">
+              <View className="mt-2 pb-6">
                 <Button title="Save Changes" onPress={handleUpdate} />
               </View>
             </ScrollView>

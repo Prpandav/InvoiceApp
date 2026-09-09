@@ -1,4 +1,5 @@
 import React from 'react';
+import { View, StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -15,25 +16,45 @@ export type MainTabParamList = {
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
+interface TabIconProps {
+  name: keyof typeof Ionicons.glyphMap;
+  color: string;
+  focused: boolean;
+}
+
+const TabIcon = ({ name, color, focused }: TabIconProps) => {
+  return (
+    <View style={[styles.iconWrapper, focused && styles.iconWrapperFocused]}>
+      <Ionicons name={name} size={21} color={color} />
+    </View>
+  );
+};
+
 export const TabNavigator = () => {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#2563eb', // Brand blue
-        tabBarInactiveTintColor: '#94a3b8', // Slate-400
+        tabBarActiveTintColor: '#2563eb',
+        tabBarInactiveTintColor: '#64748b',
         tabBarStyle: {
           backgroundColor: '#ffffff',
-          borderTopColor: '#e2e8f0',
-          height: 60,
+          borderTopColor: '#f1f5f9',
+          borderTopWidth: 1,
+          height: 64,
           paddingBottom: 8,
           paddingTop: 6,
+          elevation: 4,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.04,
+          shadowRadius: 4,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '600',
+          fontWeight: '700',
         },
-        tabBarIcon: ({ color, size, focused }) => {
+        tabBarIcon: ({ color, focused }) => {
           let iconName: keyof typeof Ionicons.glyphMap = 'cube-outline';
 
           if (route.name === 'Dashboard') {
@@ -46,14 +67,43 @@ export const TabNavigator = () => {
             iconName = focused ? 'people' : 'people-outline';
           }
 
-          return <Ionicons name={iconName} size={size} color={color} />;
+          return <TabIcon name={iconName} color={color} focused={focused} />;
         },
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} />
-      <Tab.Screen name="Invoices" component={InvoiceListScreen} />
-      <Tab.Screen name="Inventory" component={InventoryListScreen} />
-      <Tab.Screen name="Parties" component={PartyListScreen} />
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
+        options={{ tabBarLabel: 'Dashboard' }}
+      />
+      <Tab.Screen
+        name="Invoices"
+        component={InvoiceListScreen}
+        options={{ tabBarLabel: 'Bills' }}
+      />
+      <Tab.Screen
+        name="Inventory"
+        component={InventoryListScreen}
+        options={{ tabBarLabel: 'Inventory' }}
+      />
+      <Tab.Screen
+        name="Parties"
+        component={PartyListScreen}
+        options={{ tabBarLabel: 'Khata' }}
+      />
     </Tab.Navigator>
   );
 };
+
+const styles = StyleSheet.create({
+  iconWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  iconWrapperFocused: {
+    backgroundColor: '#eff6ff',
+  },
+});

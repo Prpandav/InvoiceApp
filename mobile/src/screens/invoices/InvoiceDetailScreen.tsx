@@ -139,79 +139,203 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
-      {/* Header navigation bar */}
-      <View className="p-4 border-b border-slate-200 bg-white flex-row items-center justify-between">
-        <TouchableOpacity onPress={() => navigation.goBack()} className="p-1">
-          <Ionicons name="arrow-back" size={24} color="#0f172a" />
+      {/* Top Header */}
+      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+          className="p-1.5 bg-slate-100 rounded-xl"
+        >
+          <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </TouchableOpacity>
-        <Text className="text-base font-bold text-ink-primary">
-          {transaction.invoiceNumber || 'Invoice Details'}
+        <Text className="text-base font-black text-slate-900 tracking-tight">
+          {transaction.invoiceNumber || 'Tax Invoice'}
         </Text>
-        <TouchableOpacity onPress={handleShare} className="p-1">
-          <Ionicons name="share-social-outline" size={22} color="#2563eb" />
+        <TouchableOpacity
+          onPress={handleShare}
+          activeOpacity={0.7}
+          className="p-1.5 bg-blue-50 rounded-xl"
+        >
+          <Ionicons name="share-social-outline" size={19} color="#2563eb" />
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
         {/* Voided Alert Banner */}
         {isVoided && (
-          <View className="bg-rose-50 border border-rose-300 p-4 rounded-2xl mb-4">
+          <View className="bg-rose-50 border border-rose-300 p-4 rounded-2xl mb-4 shadow-xs">
             <View className="flex-row items-center mb-1">
               <Ionicons name="alert-circle" size={20} color="#e11d48" />
-              <Text className="text-sm font-bold text-rose-700 ml-1.5 uppercase">This Invoice is Voided</Text>
+              <Text className="text-sm font-black text-rose-700 ml-2 uppercase tracking-wide">
+                Invoice Voided
+              </Text>
             </View>
-            <Text className="text-xs text-rose-600">
+            <Text className="text-xs text-rose-600 font-medium">
               Reason: {transaction.voidReason || 'Cancelled by merchant'}
             </Text>
           </View>
         )}
 
-        {/* Status and grand total card */}
-        <View className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-4">
-          <View className="flex-row justify-between items-center">
-            <View>
-              <Text className="text-xs text-ink-secondary">Total Billed</Text>
-              <Text className="text-2xl font-bold text-ink-primary mt-0.5">
+        {/* Digital Receipt Slip Container */}
+        <View className="bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden mb-4">
+          {/* Shop Header Slip Section */}
+          <View className="p-5 items-center bg-slate-50/60 border-b border-dashed border-slate-200">
+            <Text className="text-lg font-black text-slate-900 tracking-tight text-center">
+              {activeBusiness.businessName}
+            </Text>
+            {activeBusiness.address && (
+              <Text className="text-xs text-slate-500 text-center mt-0.5">{activeBusiness.address}</Text>
+            )}
+            <View className="flex-row items-center mt-1.5 flex-wrap justify-center">
+              {activeBusiness.gstin && (
+                <Text className="text-[11px] font-bold text-slate-600 mr-2">
+                  GSTIN: {activeBusiness.gstin}
+                </Text>
+              )}
+              {activeBusiness.phone && (
+                <Text className="text-[11px] text-slate-500">Ph: {activeBusiness.phone}</Text>
+              )}
+            </View>
+          </View>
+
+          {/* Bill Meta & Status Bar */}
+          <View className="p-5 border-b border-slate-100">
+            <View className="flex-row justify-between items-start mb-3">
+              <View>
+                <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Invoice Number
+                </Text>
+                <Text className="text-base font-black text-slate-900 mt-0.5">
+                  {transaction.invoiceNumber || 'BILL'}
+                </Text>
+                <Text className="text-xs text-slate-500 mt-0.5">
+                  {formatDisplayDate(transaction.date)}
+                </Text>
+              </View>
+
+              <Badge
+                label={isVoided ? 'VOIDED' : transaction.status}
+                variant={
+                  isVoided
+                    ? 'danger'
+                    : transaction.status === 'PAID'
+                    ? 'success'
+                    : transaction.status === 'PARTIAL'
+                    ? 'warning'
+                    : 'danger'
+                }
+              />
+            </View>
+
+            {/* Customer Details Pill */}
+            <View className="bg-slate-50 p-3 rounded-xl border border-slate-200/60 flex-row justify-between items-center">
+              <View>
+                <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Billed To
+                </Text>
+                <Text className="text-xs font-bold text-slate-900 mt-0.5">
+                  {transaction.partyName || 'Walk-in Customer'}
+                </Text>
+              </View>
+              <Text className="text-[11px] text-slate-500 font-medium">
+                State: {transaction.placeOfSupplyStateCode || activeBusiness.stateCode}
+              </Text>
+            </View>
+          </View>
+
+          {/* Line Items Table */}
+          <View className="p-5 border-b border-dashed border-slate-200">
+            <View className="flex-row justify-between pb-2 mb-2 border-b border-slate-100">
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider flex-1">
+                Item Description
+              </Text>
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider text-right">
+                Amount
+              </Text>
+            </View>
+
+            {items.map((it, idx) => (
+              <View
+                key={it.id}
+                className={`py-2.5 flex-row justify-between items-center ${
+                  idx !== items.length - 1 ? 'border-b border-slate-50' : ''
+                }`}
+              >
+                <View className="flex-1 pr-2">
+                  <Text className="text-sm font-bold text-slate-900">{it.productName}</Text>
+                  <Text className="text-xs text-slate-500 font-medium mt-0.5">
+                    {it.quantity} x {formatRupees(it.unitPrice)}
+                  </Text>
+                </View>
+                <Text className="text-sm font-black text-slate-900">{formatRupees(it.total)}</Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Tax & Total Summary */}
+          <View className="p-5 bg-slate-50/40">
+            <View className="flex-row justify-between py-1">
+              <Text className="text-xs text-slate-500 font-medium">Taxable Subtotal</Text>
+              <Text className="text-xs font-semibold text-slate-800">
+                {formatRupees(transaction.subtotal)}
+              </Text>
+            </View>
+
+            {transaction.cgstAmount > 0 && (
+              <View className="flex-row justify-between py-1">
+                <Text className="text-xs text-slate-500 font-medium">CGST</Text>
+                <Text className="text-xs font-semibold text-slate-800">
+                  {formatRupees(transaction.cgstAmount)}
+                </Text>
+              </View>
+            )}
+
+            {transaction.sgstAmount > 0 && (
+              <View className="flex-row justify-between py-1">
+                <Text className="text-xs text-slate-500 font-medium">SGST</Text>
+                <Text className="text-xs font-semibold text-slate-800">
+                  {formatRupees(transaction.sgstAmount)}
+                </Text>
+              </View>
+            )}
+
+            {transaction.igstAmount > 0 && (
+              <View className="flex-row justify-between py-1">
+                <Text className="text-xs text-slate-500 font-medium">IGST</Text>
+                <Text className="text-xs font-semibold text-slate-800">
+                  {formatRupees(transaction.igstAmount)}
+                </Text>
+              </View>
+            )}
+
+            <View className="flex-row justify-between pt-3 mt-2 border-t border-slate-200 items-center">
+              <Text className="text-base font-black text-slate-900">Grand Total</Text>
+              <Text className="text-2xl font-black text-slate-900">
                 {formatRupees(transaction.grandTotal)}
               </Text>
             </View>
-            <Badge
-              label={isVoided ? 'VOIDED' : transaction.status}
-              variant={
-                isVoided
-                  ? 'danger'
-                  : transaction.status === 'PAID'
-                    ? 'success'
-                    : transaction.status === 'PARTIAL'
-                      ? 'warning'
-                      : 'danger'
-              }
-            />
-          </View>
 
-          {/* Paid vs Remaining Breakdown */}
-          <View className="mt-3 pt-3 border-t border-slate-100 flex-row justify-between items-center">
-            <View>
-              <Text className="text-xs text-ink-secondary">Paid Amount</Text>
-              <Text className="text-sm font-bold text-emerald-700">
-                {formatRupees(transaction.paidAmount)}
-              </Text>
-            </View>
-            <View className="items-end">
-              <Text className="text-xs text-ink-secondary">Balance Due</Text>
-              <Text className={`text-sm font-bold ${pendingPaise > 0 ? 'text-rose-600' : 'text-slate-700'}`}>
-                {formatRupees(pendingPaise)}
-              </Text>
-            </View>
-          </View>
+            {/* Payment Balance Split */}
+            <View className="mt-3 pt-3 border-t border-slate-200 flex-row justify-between">
+              <View>
+                <Text className="text-[10px] font-bold text-slate-400 uppercase">Paid via {transaction.paymentMode}</Text>
+                <Text className="text-sm font-black text-emerald-600">{formatRupees(transaction.paidAmount)}</Text>
+              </View>
 
-          <View className="mt-2 pt-2 border-t border-slate-100 flex-row justify-between">
-            <Text className="text-xs text-ink-secondary">
-              Date: {formatDisplayDate(transaction.date)}
-            </Text>
-            <Text className="text-xs font-semibold text-ink-primary">
-              Mode: {transaction.paymentMode}
-            </Text>
+              <View className="items-end">
+                <Text className="text-[10px] font-bold text-slate-400 uppercase">Balance Due</Text>
+                <Text className={`text-sm font-black ${pendingPaise > 0 ? 'text-rose-600' : 'text-slate-700'}`}>
+                  {formatRupees(pendingPaise)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Footer Note */}
+            {activeBusiness.invoiceFooterNote && (
+              <Text className="text-center text-[11px] text-slate-400 mt-4 italic">
+                "{activeBusiness.invoiceFooterNote}"
+              </Text>
+            )}
           </View>
         </View>
 
@@ -219,95 +343,42 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
         {isUnsettled && (
           <TouchableOpacity
             onPress={openPaymentModal}
-            className="bg-emerald-600 p-4 rounded-2xl mb-4 flex-row justify-between items-center shadow-sm active:bg-emerald-700"
+            activeOpacity={0.85}
+            className="bg-emerald-600 active:bg-emerald-700 p-4 rounded-2xl mb-4 flex-row justify-between items-center shadow-sm"
           >
             <View>
-              <Text className="text-xs font-bold text-emerald-100 uppercase">Udhar Settlement</Text>
-              <Text className="text-base font-bold text-white mt-0.5">
+              <Text className="text-xs font-bold text-emerald-100 uppercase tracking-wide">
+                Udhar Pending Collection
+              </Text>
+              <Text className="text-lg font-black text-white mt-0.5">
                 Collect {formatRupees(pendingPaise)}
               </Text>
             </View>
-            <View className="bg-white/20 px-3 py-1.5 rounded-lg flex-row items-center">
+            <View className="bg-white/20 px-3.5 py-2 rounded-xl flex-row items-center">
               <Ionicons name="cash-outline" size={16} color="#fff" />
-              <Text className="text-xs font-bold text-white ml-1">Receive</Text>
+              <Text className="text-xs font-bold text-white ml-1.5 uppercase">Record Payment</Text>
             </View>
           </TouchableOpacity>
         )}
 
-        {/* Customer profile card */}
-        <View className="bg-white p-4 rounded-xl border border-slate-200 mb-4">
-          <Text className="text-xs font-bold text-ink-secondary uppercase mb-1">Customer</Text>
-          <Text className="text-base font-bold text-ink-primary">
-            {transaction.partyName || 'Walk-in Customer'}
-          </Text>
-          <Text className="text-xs text-ink-secondary mt-0.5">
-            Place of Supply: State {transaction.placeOfSupplyStateCode || activeBusiness.stateCode}
-          </Text>
-        </View>
-
-        {/* Itemized line items list */}
-        <View className="bg-white p-4 rounded-xl border border-slate-200 mb-4">
-          <Text className="text-xs font-bold text-ink-secondary uppercase mb-3">Line Items</Text>
-          {items.map((it, idx) => (
-            <View
-              key={it.id}
-              className={`py-2 flex-row justify-between ${idx !== items.length - 1 ? 'border-b border-slate-100' : ''
-                }`}
-            >
-              <View className="flex-1 pr-2">
-                <Text className="text-sm font-bold text-ink-primary">{it.productName}</Text>
-                <Text className="text-xs text-ink-secondary">
-                  {it.quantity} units x {formatRupees(it.unitPrice)}
-                </Text>
-              </View>
-              <Text className="text-sm font-bold text-ink-primary">{formatRupees(it.total)}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Tax breakdown summary */}
-        <View className="bg-white p-4 rounded-xl border border-slate-200 mb-6">
-          <View className="flex-row justify-between py-1">
-            <Text className="text-xs text-ink-secondary">Taxable Subtotal</Text>
-            <Text className="text-xs font-medium text-ink-primary">{formatRupees(transaction.subtotal)}</Text>
-          </View>
-          {transaction.cgstAmount > 0 && (
-            <View className="flex-row justify-between py-1">
-              <Text className="text-xs text-ink-secondary">CGST</Text>
-              <Text className="text-xs font-medium text-ink-primary">{formatRupees(transaction.cgstAmount)}</Text>
-            </View>
-          )}
-          {transaction.sgstAmount > 0 && (
-            <View className="flex-row justify-between py-1">
-              <Text className="text-xs text-ink-secondary">SGST</Text>
-              <Text className="text-xs font-medium text-ink-primary">{formatRupees(transaction.sgstAmount)}</Text>
-            </View>
-          )}
-          {transaction.igstAmount > 0 && (
-            <View className="flex-row justify-between py-1">
-              <Text className="text-xs text-ink-secondary">IGST</Text>
-              <Text className="text-xs font-medium text-ink-primary">{formatRupees(transaction.igstAmount)}</Text>
-            </View>
-          )}
-          <View className="flex-row justify-between pt-2 mt-2 border-t border-slate-200">
-            <Text className="text-sm font-bold text-ink-primary">Grand Total</Text>
-            <Text className="text-base font-bold text-brand-600">{formatRupees(transaction.grandTotal)}</Text>
-          </View>
-        </View>
-
-        {/* Hardware print action buttons */}
-        <View className="flex-row justify-between mb-4">
+        {/* Hardware Print Options Row */}
+        <View className="flex-row justify-between mb-3">
           <TouchableOpacity
             onPress={() => navigation.navigate('PrintPreview', { transactionId })}
-            className="flex-1 mr-2 bg-slate-100 border border-slate-300 py-3 rounded-xl items-center"
+            activeOpacity={0.75}
+            className="flex-1 mr-2 bg-slate-900 active:bg-slate-800 py-3.5 rounded-2xl items-center flex-row justify-center shadow-xs"
           >
-            <Text className="font-bold text-xs text-ink-primary uppercase">Thermal Receipt</Text>
+            <Ionicons name="print-outline" size={17} color="#fff" />
+            <Text className="font-bold text-xs text-white uppercase ml-1.5">Thermal Print</Text>
           </TouchableOpacity>
+
           <TouchableOpacity
             onPress={handlePrint}
-            className="flex-1 ml-2 bg-brand-600 py-3 rounded-xl items-center"
+            activeOpacity={0.75}
+            className="flex-1 ml-2 bg-white active:bg-slate-50 border border-slate-200/90 py-3.5 rounded-2xl items-center flex-row justify-center shadow-xs"
           >
-            <Text className="font-bold text-xs text-white uppercase">A4 PDF Print</Text>
+            <Ionicons name="document-text-outline" size={17} color="#0F172A" />
+            <Text className="font-bold text-xs text-slate-900 uppercase ml-1.5">A4 PDF</Text>
           </TouchableOpacity>
         </View>
 
@@ -318,48 +389,66 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
               setVoidReasonInput('');
               setVoidModalVisible(true);
             }}
-            className="bg-rose-50 border border-rose-200 py-3 rounded-xl items-center mb-8 flex-row justify-center active:bg-rose-100"
+            activeOpacity={0.75}
+            className="bg-rose-50/80 border border-rose-200/80 py-3.5 rounded-2xl items-center flex-row justify-center active:bg-rose-100"
           >
-            <Ionicons name="close-circle-outline" size={18} color="#e11d48" />
-            <Text className="font-bold text-xs text-rose-600 uppercase ml-1.5">Void / Cancel Invoice</Text>
+            <Ionicons name="close-circle-outline" size={17} color="#e11d48" />
+            <Text className="font-bold text-xs text-rose-600 uppercase ml-1.5">Void / Cancel Bill</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
 
+      {/* Pinned Bottom WhatsApp Share Dock */}
+      <View className="absolute bottom-0 left-0 right-0 p-4 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row">
+        <View className="flex-1">
+          <Button
+            title="Share Bill On WhatsApp"
+            variant="whatsapp"
+            icon={<Ionicons name="logo-whatsapp" size={19} color="#fff" />}
+            onPress={handleShare}
+          />
+        </View>
+      </View>
+
       {/* Record Payment Modal */}
       <Modal visible={payModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white p-5 rounded-t-3xl">
+        <View className="flex-1 justify-end bg-black/60">
+          <View className="bg-white p-5 rounded-t-3xl shadow-2xl">
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-lg font-bold text-ink-primary">Record Payment</Text>
-              <TouchableOpacity onPress={() => setPayModalVisible(false)}>
-                <Ionicons name="close-circle" size={24} color="#64748b" />
+              <Text className="text-lg font-black text-slate-900">Record Payment</Text>
+              <TouchableOpacity onPress={() => setPayModalVisible(false)} className="p-1">
+                <Ionicons name="close-circle" size={24} color="#94a3b8" />
               </TouchableOpacity>
             </View>
 
-            <Text className="text-xs text-ink-secondary mb-1">Enter Amount Received (₹)</Text>
+            <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
+              Enter Amount Received (₹)
+            </Text>
             <TextInput
               value={payAmountInput}
               onChangeText={setPayAmountInput}
               keyboardType="numeric"
               placeholder="0.00"
-              className="border border-slate-300 rounded-xl p-3 text-lg font-bold text-ink-primary mb-4 bg-slate-50"
+              className="border border-slate-200 rounded-xl p-3 text-xl font-black text-slate-900 mb-4 bg-slate-50"
             />
 
-            <Text className="text-xs text-ink-secondary mb-2">Payment Mode</Text>
+            <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Payment Mode</Text>
             <View className="flex-row justify-between mb-6">
               {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as PaymentMode[]).map((mode) => (
                 <TouchableOpacity
                   key={mode}
                   onPress={() => setPayMode(mode)}
-                  className={`flex-1 mx-1 py-2 rounded-lg items-center border ${payMode === mode
+                  activeOpacity={0.8}
+                  className={`flex-1 mx-1 py-2.5 rounded-xl items-center border ${
+                    payMode === mode
                       ? 'bg-brand-50 border-brand-600'
-                      : 'bg-white border-slate-200'
-                    }`}
+                      : 'bg-white border-slate-200/80'
+                  }`}
                 >
                   <Text
-                    className={`text-xs font-bold ${payMode === mode ? 'text-brand-600' : 'text-ink-secondary'
-                      }`}
+                    className={`text-xs font-bold ${
+                      payMode === mode ? 'text-brand-600' : 'text-slate-600'
+                    }`}
                   >
                     {mode}
                   </Text>
@@ -378,25 +467,25 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
 
       {/* Void Invoice Confirmation Modal */}
       <Modal visible={voidModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white p-5 rounded-t-3xl">
+        <View className="flex-1 justify-end bg-black/60">
+          <View className="bg-white p-5 rounded-t-3xl shadow-2xl">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-lg font-bold text-rose-700">Void / Cancel Invoice</Text>
-              <TouchableOpacity onPress={() => setVoidModalVisible(false)}>
-                <Ionicons name="close-circle" size={24} color="#64748b" />
+              <Text className="text-lg font-black text-rose-600">Void / Cancel Invoice</Text>
+              <TouchableOpacity onPress={() => setVoidModalVisible(false)} className="p-1">
+                <Ionicons name="close-circle" size={24} color="#94a3b8" />
               </TouchableOpacity>
             </View>
 
-            <Text className="text-xs text-ink-secondary mb-3">
+            <Text className="text-xs text-slate-500 mb-3">
               Cancelling this invoice will restore line items back into product inventory and reverse any outstanding credit from the customer's Khata ledger.
             </Text>
 
-            <Text className="text-xs font-bold text-ink-secondary mb-1">Cancellation Reason *</Text>
+            <Text className="text-xs font-bold text-slate-500 mb-1 uppercase">Cancellation Reason *</Text>
             <TextInput
               value={voidReasonInput}
               onChangeText={setVoidReasonInput}
-              placeholder="e.g. Customer returned items / entered in error"
-              className="border border-slate-300 rounded-xl p-3 text-sm text-ink-primary mb-5 bg-slate-50"
+              placeholder="e.g. Customer returned goods / entered in error"
+              className="border border-slate-200 rounded-xl p-3 text-sm font-medium text-slate-900 mb-5 bg-slate-50"
             />
 
             <Button

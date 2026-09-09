@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { extractStateCodeFromGSTIN, isValidIndianPhone, isValidGSTIN } from '../../utils/phone';
 
 export const SetupBusinessScreen = () => {
   const { user, setBusiness } = useAuth();
@@ -17,9 +19,27 @@ export const SetupBusinessScreen = () => {
   const [address, setAddress] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const handleGstinChange = (text: string) => {
+    setGstin(text);
+    if (text.length >= 2) {
+      const derivedState = extractStateCodeFromGSTIN(text);
+      setStateCode(derivedState);
+    }
+  };
+
   const handleSaveBusiness = async () => {
     if (!businessName.trim() || !phone.trim()) {
       Alert.alert('Required Fields', 'Business name and phone number are required.');
+      return;
+    }
+
+    if (!isValidIndianPhone(phone.trim())) {
+      Alert.alert('Invalid Phone', 'Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+
+    if (gstin.trim() && !isValidGSTIN(gstin.trim())) {
+      Alert.alert('Invalid GSTIN', 'Please enter a valid 15-character GSTIN format (or leave blank).');
       return;
     }
 
@@ -52,21 +72,29 @@ export const SetupBusinessScreen = () => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="px-6 py-8">
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        {/* Header */}
         <View className="mb-6">
-          <Text className="text-xs font-bold text-brand-600 uppercase tracking-widest mb-1">Step 1 of 1</Text>
-          <Text className="text-2xl font-bold text-ink-primary">Set Up Business Profile</Text>
-          <Text className="text-ink-secondary text-sm mt-1">
-            These details appear on your printed GST tax invoices.
+          <View className="flex-row items-center bg-blue-50/80 px-3 py-1 rounded-full border border-blue-200/60 self-start mb-2">
+            <Ionicons name="sparkles" size={12} color="#2563eb" />
+            <Text className="text-[11px] font-bold text-blue-700 ml-1.5 uppercase tracking-wider">
+              Step 1 of 1 • Store Setup
+            </Text>
+          </View>
+          <Text className="text-2xl font-black text-slate-900 tracking-tight">Set Up Your Store</Text>
+          <Text className="text-slate-500 text-sm mt-1 font-medium">
+            These business details will appear on your GST invoices and thermal receipts.
           </Text>
         </View>
 
-        <View className="bg-surface-card p-6 rounded-2xl border border-slate-200 shadow-sm mb-6">
+        {/* Form Card */}
+        <View className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs mb-6">
           <Input
             label="Shop / Business Name *"
             placeholder="e.g. Mahadev Traders"
             value={businessName}
             onChangeText={setBusinessName}
+            prefix={<Ionicons name="storefront-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
@@ -75,6 +103,7 @@ export const SetupBusinessScreen = () => {
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
+            prefix={<Ionicons name="call-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
@@ -84,19 +113,21 @@ export const SetupBusinessScreen = () => {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            prefix={<Ionicons name="mail-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
             label="GSTIN (Optional)"
             placeholder="24AAAAA0000A1Z5"
             value={gstin}
-            onChangeText={setGstin}
+            onChangeText={handleGstinChange}
             autoCapitalize="characters"
             maxLength={15}
+            prefix={<Ionicons name="document-text-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
-            label="GST State Code (Default 24 - Gujarat)"
+            label="GST State Code"
             placeholder="24"
             value={stateCode}
             onChangeText={setStateCode}
@@ -110,6 +141,7 @@ export const SetupBusinessScreen = () => {
             value={upiId}
             onChangeText={setUpiId}
             autoCapitalize="none"
+            prefix={<Ionicons name="qr-code-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
@@ -120,8 +152,14 @@ export const SetupBusinessScreen = () => {
             multiline
           />
 
-          <View className="mt-3">
-            <Button title="Complete Setup & Launch" onPress={handleSaveBusiness} loading={loading} />
+          <View className="mt-2">
+            <Button
+              title="Launch Billing Desk"
+              size="lg"
+              onPress={handleSaveBusiness}
+              loading={loading}
+              icon={<Ionicons name="rocket-outline" size={18} color="#fff" />}
+            />
           </View>
         </View>
       </ScrollView>

@@ -13,8 +13,8 @@ export interface InvoiceDraftItem {
   taxRate: number;
   taxAmountPaise: number;
   totalPaise: number;
-  serialNumber?: string | null; // Added
-  warrantyPeriod?: string | null; // Added
+  serialNumber?: string | null;
+  warrantyPeriod?: string | null;
 }
 
 interface LineItemRowProps {
@@ -22,7 +22,7 @@ interface LineItemRowProps {
   onIncrement: () => void;
   onDecrement: () => void;
   onRemove: () => void;
-  onUpdateSerial: (serial: string | null, warranty: string | null) => void; // Added
+  onUpdateSerial: (serial: string | null, warranty: string | null) => void;
 }
 
 export const LineItemRow: React.FC<LineItemRowProps> = ({
@@ -33,16 +33,16 @@ export const LineItemRow: React.FC<LineItemRowProps> = ({
   onUpdateSerial,
 }) => {
   return (
-    <View className="bg-white p-3 mb-2 rounded-xl border border-slate-200 shadow-sm">
+    <View className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs">
       <View className="flex-row justify-between items-start">
         <View className="flex-1 pr-2">
-          <Text className="text-sm font-bold text-ink-primary">{item.name}</Text>
-          <Text className="text-xs text-ink-secondary mt-0.5">
-            HSN: {item.hsnSacCode} | Rate: {item.taxRate}%
+          <Text className="text-sm font-bold text-slate-900">{item.name}</Text>
+          <Text className="text-xs text-slate-500 font-medium mt-0.5">
+            HSN: {item.hsnSacCode} • GST: {item.taxRate}%
           </Text>
 
-          {/* Wired up Serial Warranty Picker */}
-          <SerialWarrantyPicker 
+          {/* Serial & Warranty Picker */}
+          <SerialWarrantyPicker
             productName={item.name}
             initialSerial={item.serialNumber}
             initialWarranty={item.warrantyPeriod}
@@ -50,24 +50,43 @@ export const LineItemRow: React.FC<LineItemRowProps> = ({
           />
         </View>
 
-        <TouchableOpacity onPress={onRemove} className="p-2">
-          <Ionicons name="trash-outline" size={18} color="#dc2626" />
+        <TouchableOpacity
+          onPress={onRemove}
+          activeOpacity={0.7}
+          className="p-1.5 bg-rose-50 rounded-lg ml-1"
+        >
+          <Ionicons name="trash-outline" size={16} color="#e11d48" />
         </TouchableOpacity>
       </View>
 
-      <View className="flex-row justify-between items-center mt-3 pt-2 border-t border-slate-100">
-        <View className="flex-row items-center border border-slate-200 rounded-lg overflow-hidden bg-surface-canvas">
-          <TouchableOpacity onPress={onDecrement} className="px-3 py-1 bg-slate-100">
-            <Text className="font-bold text-base text-ink-primary">-</Text>
+      <View className="flex-row justify-between items-center mt-3 pt-2.5 border-t border-slate-100">
+        <View className="flex-row items-center border border-slate-200/90 rounded-xl overflow-hidden bg-slate-50">
+          <TouchableOpacity
+            onPress={onDecrement}
+            activeOpacity={0.7}
+            className="w-8 h-8 items-center justify-center bg-white active:bg-slate-100 border-r border-slate-200"
+          >
+            <Ionicons name="remove" size={16} color="#0f172a" />
           </TouchableOpacity>
-          <Text className="px-3 font-bold text-sm text-ink-primary">{item.quantity}</Text>
-          <TouchableOpacity onPress={onIncrement} className="px-3 py-1 bg-slate-100">
-            <Text className="font-bold text-base text-ink-primary">+</Text>
+          <Text className="w-9 text-center font-bold text-sm text-slate-900">
+            {item.quantity}
+          </Text>
+          <TouchableOpacity
+            onPress={onIncrement}
+            activeOpacity={0.7}
+            className="w-8 h-8 items-center justify-center bg-white active:bg-slate-100 border-l border-slate-200"
+          >
+            <Ionicons name="add" size={16} color="#0f172a" />
           </TouchableOpacity>
         </View>
+
         <View className="items-end">
-          <Text className="text-sm font-bold text-brand-600">{formatRupees(item.totalPaise)}</Text>
-          <Text className="text-xs text-ink-secondary">@{formatRupees(item.unitPricePaise)}/unit</Text>
+          <Text className="text-sm font-black text-slate-900">
+            {formatRupees(item.totalPaise)}
+          </Text>
+          <Text className="text-[11px] text-slate-400 font-medium">
+            @{formatRupees(item.unitPricePaise)}/unit
+          </Text>
         </View>
       </View>
     </View>

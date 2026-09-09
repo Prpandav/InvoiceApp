@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { View, Text, SafeAreaView, FlatList, TouchableOpacity, Modal } from 'react-native';
+import React, { useState, useCallback, useMemo } from 'react';
+import { View, Text, SafeAreaView, FlatList, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Product } from '../../types/models';
@@ -12,6 +12,8 @@ export const InventoryListScreen = ({ navigation }: any) => {
   const { activeBusiness } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [isModalVisible, setModalVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
 
   const loadProducts = useCallback(() => {
     if (activeBusiness?.id) {
@@ -22,29 +24,81 @@ export const InventoryListScreen = ({ navigation }: any) => {
 
   useFocusEffect(loadProducts);
 
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      const isLowStock = p.stockQuantity <= p.lowStockThreshold;
+      if (lowStockOnly && !isLowStock) return false;
+
+      const q = searchQuery.toLowerCase();
+      return (
+        !searchQuery ||
+        p.name.toLowerCase().includes(q) ||
+        p.hsnSacCode.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.includes(q))
+      );
+    });
+  }, [products, lowStockOnly, searchQuery]);
+
+  const lowStockCount = useMemo(() => {
+    return products.filter((p) => p.stockQuantity <= p.lowStockThreshold).length;
+  }, [products]);
+
   const renderItem = ({ item }: { item: Product }) => {
     const isLowStock = item.stockQuantity <= item.lowStockThreshold;
+    const isOutOfStock = item.stockQuantity <= 0;
 
     return (
-      <TouchableOpacity 
+      <TouchableOpacity
         onPress={() => navigation.navigate('ProductDetail', { productId: item.id })}
-        className="bg-white p-4 mb-2 rounded-xl border border-slate-200 active:bg-slate-50"
+        activeOpacity={0.75}
+        className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs"
       >
         <View className="flex-row justify-between items-start mb-2">
           <View className="flex-1 pr-2">
-            <Text className="text-base font-bold text-ink-primary">{item.name}</Text>
-            <Text className="text-xs text-ink-secondary mt-0.5">HSN: {item.hsnSacCode} | Tax: {item.taxRate}%</Text>
+            <Text className="text-sm font-bold text-slate-900">{item.name}</Text>
+            <Text className="text-xs text-slate-500 font-medium mt-0.5">
+              HSN: {item.hsnSacCode} • GST: {item.taxRate}%
+            </Text>
           </View>
-          <Text className="text-base font-bold text-brand-600">
+          <Text className="text-base font-black text-slate-900">
             {formatRupees(item.salePrice)}
           </Text>
         </View>
-        
-        <View className="flex-row justify-between items-center mt-2 pt-2 border-t border-slate-100">
-          <Text className="text-xs font-semibold text-ink-secondary">Current Stock:</Text>
-          <Text className={`text-sm font-bold ${isLowStock ? 'text-danger' : 'text-success'}`}>
-            {item.stockQuantity} {item.unitOfMeasure}
-          </Text>
+
+        {/* Stock Status Bar */}
+        <View className="mt-1 pt-2 border-t border-slate-100 flex-row justify-between items-center">
+          <View className="flex-row items-center">
+            <View
+              className={`w-2 h-2 rounded-full mr-1.5 ${
+                isOutOfStock ? 'bg-rose-500' : isLowStock ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+            />
+            <Text className="text-xs font-semibold text-slate-500">
+              {isOutOfStock ? 'Out of Stock' : isLowStock ? 'Low Stock Warning' : 'In Stock'}
+            </Text>
+          </View>
+
+          <View
+            className={`px-2.5 py-1 rounded-full ${
+              isOutOfStock
+                ? 'bg-rose-50'
+                : isLowStock
+                ? 'bg-amber-50'
+                : 'bg-emerald-50'
+            }`}
+          >
+            <Text
+              className={`text-xs font-black ${
+                isOutOfStock
+                  ? 'text-rose-700'
+                  : isLowStock
+                  ? 'text-amber-700'
+                  : 'text-emerald-700'
+              }`}
+            >
+              {item.stockQuantity} {item.unitOfMeasure}
+            </Text>
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -52,28 +106,112 @@ export const InventoryListScreen = ({ navigation }: any) => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
-      <View className="p-5 border-b border-slate-200 bg-white flex-row justify-between items-center">
+      {/* Header */}
+      <View className="px-5 py-3.5 border-b border-slate-200/70 bg-white flex-row justify-between items-center shadow-xs">
         <View>
-          <Text className="text-xl font-bold text-ink-primary">Inventory</Text>
-          <Text className="text-xs text-ink-secondary">{products.length} Items</Text>
+          <Text className="text-xl font-black text-slate-900 tracking-tight">Inventory</Text>
+          <Text className="text-xs text-slate-500 font-medium mt-0.5">
+            {products.length} Products • {lowStockCount} Low on Stock
+          </Text>
         </View>
-        <TouchableOpacity onPress={() => setModalVisible(true)} className="bg-brand-600 p-2.5 rounded-full">
-          <Ionicons name="add" size={24} color="#fff" />
+        <TouchableOpacity
+          onPress={() => setModalVisible(true)}
+          activeOpacity={0.85}
+          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm"
+        >
+          <Ionicons name="add" size={17} color="#fff" />
+          <Text className="text-white font-bold text-xs ml-1 tracking-wide">ADD ITEM</Text>
         </TouchableOpacity>
       </View>
 
+      {/* Filter Row: All vs Low Stock */}
+      <View className="flex-row px-4 mt-3">
+        <TouchableOpacity
+          onPress={() => setLowStockOnly(false)}
+          activeOpacity={0.8}
+          className={`px-4 py-2 rounded-xl mr-2 border ${
+            !lowStockOnly
+              ? 'bg-slate-900 border-slate-900 shadow-xs'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <Text
+            className={`text-xs font-bold ${
+              !lowStockOnly ? 'text-white' : 'text-slate-600'
+            }`}
+          >
+            All Items ({products.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => setLowStockOnly(true)}
+          activeOpacity={0.8}
+          className={`px-4 py-2 rounded-xl border flex-row items-center ${
+            lowStockOnly
+              ? 'bg-amber-500 border-amber-500 shadow-xs'
+              : 'bg-white border-slate-200'
+          }`}
+        >
+          <Ionicons
+            name="warning"
+            size={13}
+            color={lowStockOnly ? '#fff' : '#D97706'}
+          />
+          <Text
+            className={`text-xs font-bold ml-1.5 ${
+              lowStockOnly ? 'text-white' : 'text-slate-700'
+            }`}
+          >
+            Low Stock ({lowStockCount})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Search Bar */}
+      <View className="px-4 py-2.5">
+        <View className="flex-row items-center bg-white border border-slate-200/80 rounded-xl px-3 h-11 shadow-xs">
+          <Ionicons name="search" size={16} color="#94A3B8" />
+          <TextInput
+            placeholder="Search items by name, barcode, or HSN..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            className="flex-1 ml-2 text-sm text-slate-900 font-medium"
+            placeholderTextColor="#94A3B8"
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={16} color="#94A3B8" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+
       <FlatList
-        data={products}
+        data={filteredProducts}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        contentContainerStyle={{ padding: 16 }}
-        ListEmptyComponent={<Text className="text-center text-ink-secondary mt-10">Inventory is empty. Add a product!</Text>}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        ListEmptyComponent={
+          <View className="p-12 items-center bg-white rounded-3xl mx-4 mt-4 border border-dashed border-slate-200">
+            <View className="w-12 h-12 rounded-2xl bg-blue-50 items-center justify-center mb-2">
+              <Ionicons name="cube-outline" size={24} color="#2563eb" />
+            </View>
+            <Text className="text-sm font-bold text-slate-800">No Products Found</Text>
+            <Text className="text-xs text-slate-400 text-center mt-1">
+              Tap "ADD ITEM" to register products into stock.
+            </Text>
+          </View>
+        }
       />
 
       <Modal visible={isModalVisible} animationType="slide" transparent>
-        <ProductForm 
-          onClose={() => setModalVisible(false)} 
-          onSuccess={() => { setModalVisible(false); loadProducts(); }} 
+        <ProductForm
+          onClose={() => setModalVisible(false)}
+          onSuccess={() => {
+            setModalVisible(false);
+            loadProducts();
+          }}
         />
       </Modal>
     </SafeAreaView>

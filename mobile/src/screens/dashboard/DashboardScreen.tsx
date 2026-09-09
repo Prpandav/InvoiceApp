@@ -19,6 +19,7 @@ import { formatRupees } from '../../utils/currency';
 import { formatDisplayDate } from '../../utils/dates';
 import { SyncBadge } from '../../components/common/SyncBadge';
 import { Badge } from '../../components/common/Badge';
+import { MetricCard } from '../../components/common/MetricCard';
 import { ExpenseForm } from '../../components/forms/ExpenseForm';
 import { DayEndSummaryModal } from './DayEndSummaryModal';
 
@@ -30,6 +31,8 @@ export const DashboardScreen = ({ navigation }: any) => {
   const [todaySales, setTodaySales] = useState(0);
   const [todayBillsCount, setTodayBillsCount] = useState(0);
   const [todayCollections, setTodayCollections] = useState(0);
+  const [todayCash, setTodayCash] = useState(0);
+  const [todayUpi, setTodayUpi] = useState(0);
   const [totalReceivables, setTotalReceivables] = useState(0);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [recentInvoices, setRecentInvoices] = useState<Transaction[]>([]);
@@ -55,7 +58,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       setTodaySales(Number(salesRow?.total) || 0);
       setTodayBillsCount(Number(salesRow?.count) || 0);
 
-      // 2. Today's Actual Collected Inflow (Initial POS Downpayments + Settlement/Khata Inflows)
+      // 2. Today's Actual Collected Inflow & Cash/UPI Breakdown
       const collectionRow = db.getFirstSync<{ total: number }>(
         `SELECT (
           COALESCE((
@@ -80,6 +83,54 @@ export const DashboardScreen = ({ navigation }: any) => {
       );
       setTodayCollections(Number(collectionRow?.total) || 0);
 
+      const splitRow = db.getFirstSync<{ cash: number; upi: number }>(
+        `SELECT 
+          (
+            COALESCE((
+              SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+              FROM transactions t
+              LEFT JOIN (
+                SELECT reference_transaction_id, SUM(paid_amount) as settled
+                FROM transactions
+                WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+                GROUP BY reference_transaction_id
+              ) p ON t.id = p.reference_transaction_id
+              WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.payment_mode = 'CASH' AND t.is_voided = 0 AND t.date LIKE ?
+            ), 0)
+            +
+            COALESCE((
+              SELECT SUM(paid_amount)
+              FROM transactions
+              WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND payment_mode = 'CASH' AND is_voided = 0 AND date LIKE ?
+            ), 0)
+          ) as cash,
+          (
+            COALESCE((
+              SELECT SUM(t.paid_amount - COALESCE(p.settled, 0))
+              FROM transactions t
+              LEFT JOIN (
+                SELECT reference_transaction_id, SUM(paid_amount) as settled
+                FROM transactions
+                WHERE transaction_type = 'PAYMENT_IN' AND is_voided = 0 AND reference_transaction_id IS NOT NULL
+                GROUP BY reference_transaction_id
+              ) p ON t.id = p.reference_transaction_id
+              WHERE t.business_id = ? AND t.transaction_type = 'SALE' AND t.payment_mode = 'UPI' AND t.is_voided = 0 AND t.date LIKE ?
+            ), 0)
+            +
+            COALESCE((
+              SELECT SUM(paid_amount)
+              FROM transactions
+              WHERE business_id = ? AND transaction_type = 'PAYMENT_IN' AND payment_mode = 'UPI' AND is_voided = 0 AND date LIKE ?
+            ), 0)
+          ) as upi`,
+        [
+          activeBusiness.id, `${todayIso}%`, activeBusiness.id, `${todayIso}%`,
+          activeBusiness.id, `${todayIso}%`, activeBusiness.id, `${todayIso}%`
+        ]
+      );
+      setTodayCash(Number(splitRow?.cash) || 0);
+      setTodayUpi(Number(splitRow?.upi) || 0);
+
       // 3. Total Outstanding Udhar to Collect
       const receivableRow = db.getFirstSync<{ total: number }>(
         `SELECT SUM(balance) as total FROM parties WHERE business_id = ? AND balance > 0`,
@@ -95,7 +146,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       );
       setLowStockCount(Number(stockRow?.count) || 0);
 
-      // 5. Recent Sales Invoices (Using DAO for proper camelCase mapping and number parsing)
+      // 5. Recent Sales Invoices
       const salesList = transactionDao.getAll(activeBusiness.id, 'SALE');
       setRecentInvoices(salesList.slice(0, 5));
     } catch (err) {
@@ -112,231 +163,248 @@ export const DashboardScreen = ({ navigation }: any) => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
-      {/* App Bar */}
-      <View className="px-5 py-4 bg-white border-b border-slate-200 flex-row justify-between items-center shadow-xs">
+    <SafeAreaView className="flex-1 bg-surface-canvas">
+      {/* Top App Bar */}
+      <View className="px-5 py-3.5 bg-white border-b border-slate-200/70 flex-row justify-between items-center shadow-xs">
         <View className="flex-1 mr-3">
-          <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>
+          <Text className="text-lg font-black text-slate-900 tracking-tight" numberOfLines={1}>
             {activeBusiness?.businessName || 'Billing Desk'}
           </Text>
           <View className="flex-row items-center mt-0.5">
             <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5" />
-            <Text className="text-xs font-semibold text-slate-500">
-              GSTIN: {activeBusiness?.gstin || 'Unregistered'}
+            <Text className="text-xs font-medium text-slate-500">
+              GST: {activeBusiness?.gstin || 'Unregistered'}
             </Text>
           </View>
         </View>
+
         <View className="flex-row items-center space-x-2">
           <SyncBadge status={syncStatus} pendingCount={pendingCount} onPress={triggerSync} />
           <TouchableOpacity
             onPress={() => navigation.navigate('BusinessProfile')}
-            className="p-2.5 bg-slate-100 active:bg-slate-200 rounded-xl"
+            activeOpacity={0.7}
+            className="p-2.5 bg-slate-100 active:bg-slate-200 rounded-xl ml-2"
           >
-            <Ionicons name="settings-sharp" size={18} color="#334155" />
+            <Ionicons name="settings-outline" size={19} color="#334155" />
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
       >
-        {/* Main Sales Hero Card */}
-        <View className="bg-gradient-to-r from-blue-600 to-indigo-700 bg-blue-600 rounded-3xl p-5 shadow-lg shadow-blue-500/20 mb-4 text-white">
-          <View className="flex-row justify-between items-center mb-1">
-            <Text className="text-xs font-bold text-blue-200 uppercase tracking-wider">
-              Today's Total Sales
-            </Text>
-            <View className="bg-white/20 px-2.5 py-0.5 rounded-full">
-              <Text className="text-[11px] font-bold text-white">
+        {/* Deep Slate Hero Card: Inflow & Cash Drawer */}
+        <View className="bg-slate-900 rounded-3xl p-5 shadow-xl shadow-slate-900/30 mb-4 border border-slate-800">
+          <View className="flex-row justify-between items-center mb-2">
+            <View className="flex-row items-center">
+              <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                Today's Collections
+              </Text>
+            </View>
+            <View className="bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700/60">
+              <Text className="text-[11px] font-bold text-slate-300">
                 {todayBillsCount} {todayBillsCount === 1 ? 'Bill' : 'Bills'}
               </Text>
             </View>
           </View>
 
           <Text className="text-3xl font-black text-white tracking-tight mt-1">
-            {formatRupees(todaySales)}
+            {formatRupees(todayCollections)}
           </Text>
 
-          <View className="mt-4 pt-3 border-t border-white/15 flex-row justify-between items-center">
-            <Text className="text-xs font-medium text-blue-100">
-              Cash & UPI Collected Today
-            </Text>
-            <Text className="text-sm font-black text-emerald-300">
-              {formatRupees(todayCollections)}
-            </Text>
+          {/* Cash & UPI Inflow Pills */}
+          <View className="mt-4 pt-3 border-t border-slate-800/90 flex-row justify-between">
+            <View className="flex-1 mr-2 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center">
+              <View className="w-7 h-7 rounded-lg bg-emerald-500/20 items-center justify-center mr-2">
+                <Ionicons name="cash-outline" size={15} color="#34d399" />
+              </View>
+              <View>
+                <Text className="text-[10px] font-semibold text-slate-400 uppercase">Cash In</Text>
+                <Text className="text-xs font-bold text-emerald-400">{formatRupees(todayCash)}</Text>
+              </View>
+            </View>
+
+            <View className="flex-1 ml-2 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center">
+              <View className="w-7 h-7 rounded-lg bg-blue-500/20 items-center justify-center mr-2">
+                <Ionicons name="qr-code-outline" size={15} color="#60a5fa" />
+              </View>
+              <View>
+                <Text className="text-[10px] font-semibold text-slate-400 uppercase">UPI / QR</Text>
+                <Text className="text-xs font-bold text-blue-400">{formatRupees(todayUpi)}</Text>
+              </View>
+            </View>
           </View>
         </View>
 
-        {/* Quick KPI Status Cards */}
-        <View className="flex-row justify-between mb-5">
-          {/* Outstanding Udhar */}
+        {/* Primary Action Dock */}
+        <View className="flex-row justify-between mb-4">
           <TouchableOpacity
-            onPress={() => navigation.navigate('Parties')}
-            activeOpacity={0.8}
-            className="flex-1 mr-2 bg-white p-4 rounded-2xl border border-rose-100 shadow-xs active:bg-rose-50/40"
+            onPress={() => navigation.navigate('CreateInvoice')}
+            activeOpacity={0.85}
+            className="flex-1 mr-2 bg-brand-600 active:bg-brand-700 h-14 rounded-2xl p-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20"
           >
-            <View className="flex-row justify-between items-center">
-              <Text className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                To Receive
-              </Text>
-              <View className="w-6 h-6 rounded-lg bg-rose-50 items-center justify-center">
-                <Ionicons name="alert-circle" size={14} color="#e11d48" />
-              </View>
-            </View>
-            <Text className="text-lg font-black text-rose-600 mt-1">
-              {formatRupees(totalReceivables)}
-            </Text>
-            <Text className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              Customer Khata balance
+            <Ionicons name="receipt" size={20} color="#FFFFFF" />
+            <Text className="text-white font-bold text-sm ml-2 tracking-wide">
+              + NEW BILL
             </Text>
           </TouchableOpacity>
 
-          {/* Low Stock Alerts */}
+          <TouchableOpacity
+            onPress={() => setZReportVisible(true)}
+            activeOpacity={0.85}
+            className="flex-1 ml-2 bg-white active:bg-slate-50 border border-slate-200/90 h-14 rounded-2xl p-3.5 flex-row items-center justify-center shadow-xs"
+          >
+            <Ionicons name="analytics-outline" size={20} color="#0F172A" />
+            <Text className="text-slate-900 font-bold text-sm ml-2 tracking-wide">
+              DAY END REPORT
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Metric Cards Grid */}
+        <View className="flex-row justify-between mb-4">
+          <MetricCard
+            title="Total Billed"
+            value={formatRupees(todaySales)}
+            subtitle={`${todayBillsCount} total orders today`}
+            icon="cart-outline"
+            iconColor="#2563EB"
+            iconBg="bg-blue-50"
+            className="flex-1 mr-2"
+          />
+
+          <MetricCard
+            title="To Receive"
+            value={formatRupees(totalReceivables)}
+            subtitle="Customer Khata Udhar"
+            icon="alert-circle-outline"
+            iconColor="#E11D48"
+            iconBg="bg-rose-50"
+            className="flex-1 ml-2"
+            onPress={() => navigation.navigate('Parties')}
+          />
+        </View>
+
+        {/* Low Stock Banner Ticker */}
+        {lowStockCount > 0 && (
           <TouchableOpacity
             onPress={() => navigation.navigate('Inventory')}
             activeOpacity={0.8}
-            className="flex-1 ml-2 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs active:bg-slate-50"
+            className="bg-amber-50 border border-amber-200/90 p-3.5 rounded-2xl mb-4 flex-row items-center justify-between"
           >
-            <View className="flex-row justify-between items-center">
-              <Text className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Low Stock
-              </Text>
-              <View
-                className={`w-6 h-6 rounded-lg items-center justify-center ${lowStockCount > 0 ? 'bg-amber-50' : 'bg-emerald-50'
-                  }`}
-              >
-                <Ionicons
-                  name={lowStockCount > 0 ? 'warning' : 'checkmark-circle'}
-                  size={14}
-                  color={lowStockCount > 0 ? '#d97706' : '#059669'}
-                />
+            <View className="flex-row items-center flex-1 mr-2">
+              <View className="w-8 h-8 rounded-xl bg-amber-100 items-center justify-center mr-2.5">
+                <Ionicons name="warning" size={16} color="#d97706" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-xs font-bold text-amber-900">
+                  {lowStockCount} {lowStockCount === 1 ? 'item is' : 'items are'} running low
+                </Text>
+                <Text className="text-[11px] text-amber-700">Tap to review stock levels and reorder</Text>
               </View>
             </View>
-            <Text
-              className={`text-lg font-black mt-1 ${lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-600'
-                }`}
-            >
-              {lowStockCount} {lowStockCount === 1 ? 'Item' : 'Items'}
-            </Text>
-            <Text className="text-[10px] font-semibold text-slate-400 mt-0.5">
-              {lowStockCount > 0 ? 'Needs reordering' : 'Inventory healthy'}
-            </Text>
+            <Ionicons name="chevron-forward" size={18} color="#d97706" />
+          </TouchableOpacity>
+        )}
+
+        {/* Secondary Quick Action Chips */}
+        <View className="flex-row justify-between mb-5">
+          <TouchableOpacity
+            onPress={() => setExpenseModalVisible(true)}
+            activeOpacity={0.75}
+            className="flex-1 mr-2 bg-white border border-slate-200/80 p-3 rounded-xl flex-row items-center justify-center shadow-xs"
+          >
+            <Ionicons name="wallet-outline" size={16} color="#E11D48" />
+            <Text className="text-xs font-bold text-slate-800 ml-1.5">+ Add Expense</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Parties')}
+            activeOpacity={0.75}
+            className="flex-1 ml-2 bg-white border border-slate-200/80 p-3 rounded-xl flex-row items-center justify-center shadow-xs"
+          >
+            <Ionicons name="people-outline" size={16} color="#2563EB" />
+            <Text className="text-xs font-bold text-slate-800 ml-1.5">Customer Khata</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Action Center */}
-        <View className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs mb-5">
-          <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
-            Quick Actions
-          </Text>
-
-          <View className="flex-row justify-between mb-2.5">
-            <TouchableOpacity
-              onPress={() => navigation.navigate('CreateInvoice')}
-              activeOpacity={0.8}
-              className="flex-1 mr-2 bg-blue-50/80 border border-blue-200/80 py-3.5 rounded-xl items-center flex-row justify-center active:bg-blue-100"
-            >
-              <Ionicons name="receipt" size={18} color="#2563eb" />
-              <Text className="text-xs font-black text-blue-700 ml-1.5 uppercase">New Bill</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Parties')}
-              activeOpacity={0.8}
-              className="flex-1 ml-2 bg-slate-50 border border-slate-200 py-3.5 rounded-xl items-center flex-row justify-center active:bg-slate-100"
-            >
-              <Ionicons name="people" size={18} color="#0f172a" />
-              <Text className="text-xs font-black text-slate-800 ml-1.5 uppercase">Parties</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View className="flex-row justify-between">
-            <TouchableOpacity
-              onPress={() => setExpenseModalVisible(true)}
-              activeOpacity={0.8}
-              className="flex-1 mr-2 bg-rose-50/80 border border-rose-200/80 py-3.5 rounded-xl items-center flex-row justify-center active:bg-rose-100"
-            >
-              <Ionicons name="wallet" size={18} color="#e11d48" />
-              <Text className="text-xs font-black text-rose-700 ml-1.5 uppercase">Add Expense</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => setZReportVisible(true)}
-              activeOpacity={0.8}
-              className="flex-1 ml-2 bg-emerald-50/80 border border-emerald-200/80 py-3.5 rounded-xl items-center flex-row justify-center active:bg-emerald-100"
-            >
-              <Ionicons name="analytics" size={18} color="#059669" />
-              <Text className="text-xs font-black text-emerald-700 ml-1.5 uppercase">Day End</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
         {/* Recent Invoices Feed */}
-        <View className="flex-row justify-between items-center mb-3 px-1">
+        <View className="flex-row justify-between items-center mb-3 px-0.5">
           <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Recent Invoices
           </Text>
           <TouchableOpacity onPress={() => navigation.navigate('Invoices')}>
-            <Text className="text-xs font-bold text-blue-600">View All</Text>
+            <Text className="text-xs font-bold text-brand-600">View All →</Text>
           </TouchableOpacity>
         </View>
 
         {recentInvoices.length === 0 ? (
-          <View className="p-8 border border-dashed border-slate-200 rounded-2xl items-center bg-white justify-center">
-            <View className="w-12 h-12 rounded-full bg-blue-50 items-center justify-center mb-2">
-              <Ionicons name="receipt-outline" size={24} color="#3b82f6" />
+          <View className="p-8 border border-dashed border-slate-200 rounded-3xl items-center bg-white justify-center">
+            <View className="w-12 h-12 rounded-2xl bg-blue-50 items-center justify-center mb-2.5">
+              <Ionicons name="receipt-outline" size={24} color="#2563eb" />
             </View>
-            <Text className="text-sm font-bold text-slate-800">No Invoices Yet</Text>
+            <Text className="text-sm font-bold text-slate-800">No Invoices Created Yet</Text>
             <Text className="text-xs text-slate-400 text-center mt-1">
-              Tap "NEW BILL" to create your first GST invoice.
+              Tap "+ NEW BILL" above to issue your first invoice.
             </Text>
           </View>
         ) : (
-          recentInvoices.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              onPress={() => navigation.navigate('InvoiceDetail', { transactionId: item.id })}
-              activeOpacity={0.7}
-              className="bg-white p-4 mb-2.5 rounded-2xl border border-slate-200 shadow-xs active:bg-slate-50"
-            >
-              <View className="flex-row justify-between items-start">
-                <View className="flex-1 mr-3">
-                  <View className="flex-row items-center">
-                    <Text className="text-sm font-black text-slate-900">
-                      {item.invoiceNumber || 'INV-DRAFT'}
-                    </Text>
-                    <View className="ml-2">
+          recentInvoices.map((item) => {
+            const initials = (item.partyName || 'Walk-in')
+              .split(' ')
+              .map((n) => n[0])
+              .join('')
+              .toUpperCase()
+              .slice(0, 2);
+
+            return (
+              <TouchableOpacity
+                key={item.id}
+                onPress={() => navigation.navigate('InvoiceDetail', { transactionId: item.id })}
+                activeOpacity={0.75}
+                className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs flex-row justify-between items-center"
+              >
+                <View className="flex-row items-center flex-1 mr-2">
+                  <View className="w-10 h-10 rounded-xl bg-slate-100 items-center justify-center mr-3 border border-slate-200/50">
+                    <Text className="text-xs font-black text-slate-700">{initials}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <View className="flex-row items-center">
+                      <Text className="text-sm font-bold text-slate-900 mr-2">
+                        {item.invoiceNumber || 'BILL'}
+                      </Text>
                       <Badge
                         label={item.status}
+                        size="sm"
                         variant={
                           item.status === 'PAID'
                             ? 'success'
                             : item.status === 'PARTIAL'
-                              ? 'warning'
-                              : 'danger'
+                            ? 'warning'
+                            : 'danger'
                         }
                       />
                     </View>
+                    <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
+                      {item.partyName || 'Walk-in Customer'} • {formatDisplayDate(item.date)}
+                    </Text>
                   </View>
-
-                  <Text className="text-xs font-semibold text-slate-500 mt-1" numberOfLines={1}>
-                    {item.partyName || 'Walk-in Customer'} • {formatDisplayDate(item.date)}
-                  </Text>
                 </View>
 
                 <View className="items-end">
-                  <Text className="text-base font-black text-slate-900">
+                  <Text className="text-sm font-black text-slate-900">
                     {formatRupees(item.grandTotal)}
                   </Text>
-                  <Text className="text-[10px] font-bold text-slate-400 mt-0.5">
+                  <Text className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
                     {item.paymentMode}
                   </Text>
                 </View>
-              </View>
-            </TouchableOpacity>
-          ))
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
 

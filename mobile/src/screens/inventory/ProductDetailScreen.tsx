@@ -38,6 +38,12 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
 
   if (!product) return null;
 
+  const isLowStock = product.stockQuantity <= product.lowStockThreshold;
+  const profitMargin =
+    product.salePrice > 0 && product.purchasePrice > 0
+      ? Math.round(((product.salePrice - product.purchasePrice) / product.salePrice) * 100)
+      : null;
+
   const handleUpdate = () => {
     if (!editName.trim() || !editHsn.trim() || !editSalePrice.trim()) {
       Alert.alert('Required', 'Item name, HSN, and sale price are required.');
@@ -91,80 +97,101 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
       {/* Header */}
-      <View className="p-5 border-b border-slate-200 bg-white flex-row items-center justify-between">
-        <View className="flex-row items-center">
-          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-4">
-            <Ionicons name="arrow-back" size={24} color="#0f172a" />
+      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
+        <View className="flex-row items-center flex-1 mr-2">
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+            className="p-1.5 bg-slate-100 rounded-xl mr-2.5"
+          >
+            <Ionicons name="arrow-back" size={20} color="#0f172a" />
           </TouchableOpacity>
-          <Text className="text-xl font-bold text-ink-primary">Item Details</Text>
+          <Text className="text-base font-black text-slate-900 tracking-tight" numberOfLines={1}>
+            Item Details
+          </Text>
         </View>
-        <View className="flex-row">
+
+        <View className="flex-row items-center">
           <TouchableOpacity
             onPress={() => setEditModalVisible(true)}
-            className="p-2 mr-1 bg-slate-100 rounded-lg"
+            activeOpacity={0.7}
+            className="p-2 bg-slate-100 rounded-xl mr-2"
           >
-            <Ionicons name="pencil" size={18} color="#2563eb" />
+            <Ionicons name="pencil" size={17} color="#2563eb" />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleDelete}
-            className="p-2 bg-rose-50 rounded-lg"
+            activeOpacity={0.7}
+            className="p-2 bg-rose-50 rounded-xl"
           >
-            <Ionicons name="trash-outline" size={18} color="#e11d48" />
+            <Ionicons name="trash-outline" size={17} color="#e11d48" />
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <View className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm mb-4">
-          <Text className="text-2xl font-bold text-ink-primary mb-4">{product.name}</Text>
-          
-          <View className="flex-row justify-between mb-3 border-b border-slate-100 pb-3">
-            <Text className="text-ink-secondary">Sale Price</Text>
-            <Text className="font-bold text-brand-600 text-lg">{formatRupees(product.salePrice)}</Text>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        {/* Main Product Card */}
+        <View className="p-5 bg-white rounded-3xl border border-slate-200/80 shadow-xs mb-4">
+          <Text className="text-xl font-black text-slate-900 mb-1">{product.name}</Text>
+          <Text className="text-xs text-slate-500 font-medium mb-4">
+            HSN: {product.hsnSacCode} • GST: {product.taxRate}%
+          </Text>
+
+          {/* Pricing Grid */}
+          <View className="flex-row justify-between mb-4">
+            <View className="flex-1 mr-2 bg-blue-50/70 p-3.5 rounded-2xl border border-blue-100">
+              <Text className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Sale Price</Text>
+              <Text className="text-xl font-black text-blue-900 mt-0.5">{formatRupees(product.salePrice)}</Text>
+            </View>
+
+            <View className="flex-1 ml-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+              <Text className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Purchase Price</Text>
+              <Text className="text-xl font-bold text-slate-800 mt-0.5">{formatRupees(product.purchasePrice)}</Text>
+            </View>
           </View>
 
-          <View className="flex-row justify-between mb-3 border-b border-slate-100 pb-3">
-            <Text className="text-ink-secondary">Purchase Price</Text>
-            <Text className="font-semibold text-ink-primary">{formatRupees(product.purchasePrice)}</Text>
-          </View>
+          {profitMargin !== null && (
+            <View className="bg-emerald-50 border border-emerald-200/80 p-3 rounded-xl flex-row justify-between items-center mb-4">
+              <Text className="text-xs font-bold text-emerald-800">Estimated Gross Margin</Text>
+              <Text className="text-xs font-black text-emerald-700">~{profitMargin}% profit</Text>
+            </View>
+          )}
 
-          <View className="flex-row justify-between mb-3 border-b border-slate-100 pb-3">
-            <Text className="text-ink-secondary">Stock Available</Text>
-            <Text className={`font-bold ${product.stockQuantity <= product.lowStockThreshold ? 'text-danger' : 'text-success'}`}>
-              {product.stockQuantity} {product.unitOfMeasure}
-            </Text>
-          </View>
-
-          <View className="flex-row justify-between mb-3 pb-1">
-            <Text className="text-ink-secondary">HSN/SAC Code</Text>
-            <Text className="font-medium text-ink-primary">{product.hsnSacCode}</Text>
-          </View>
-          <View className="flex-row justify-between">
-            <Text className="text-ink-secondary">Tax Rate</Text>
-            <Text className="font-medium text-ink-primary">{product.taxRate}% GST</Text>
+          {/* Stock Availability */}
+          <View className="pt-3 border-t border-slate-100 flex-row justify-between items-center">
+            <View>
+              <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider">Available Stock</Text>
+              <Text className="text-xs text-slate-500 mt-0.5">Threshold: {product.lowStockThreshold} {product.unitOfMeasure}</Text>
+            </View>
+            <View className={`px-3 py-1.5 rounded-xl ${isLowStock ? 'bg-amber-50' : 'bg-emerald-50'}`}>
+              <Text className={`text-base font-black ${isLowStock ? 'text-amber-700' : 'text-emerald-700'}`}>
+                {product.stockQuantity} {product.unitOfMeasure}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <TouchableOpacity
+        {/* Edit Button */}
+        <Button
+          title="Edit Details & Adjust Stock"
+          variant="secondary"
+          icon={<Ionicons name="create-outline" size={18} color="#0F172A" />}
           onPress={() => setEditModalVisible(true)}
-          className="bg-brand-600 p-4 rounded-xl items-center mb-3"
-        >
-          <Text className="font-bold text-white uppercase text-xs">Edit Product & Adjust Stock</Text>
-        </TouchableOpacity>
+        />
       </ScrollView>
 
       {/* Edit Product Modal */}
       <Modal visible={editModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/50">
-          <View className="bg-white p-5 rounded-t-3xl max-h-[85%]">
+        <View className="flex-1 justify-end bg-black/60">
+          <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-lg font-bold text-ink-primary">Edit Product</Text>
-              <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                <Ionicons name="close-circle" size={24} color="#64748b" />
+              <Text className="text-lg font-black text-slate-900 tracking-tight">Edit Product</Text>
+              <TouchableOpacity onPress={() => setEditModalVisible(false)} className="p-1">
+                <Ionicons name="close-circle" size={24} color="#94a3b8" />
               </TouchableOpacity>
             </View>
 
-            <ScrollView>
+            <ScrollView showsVerticalScrollIndicator={false}>
               <Input label="Item Name *" value={editName} onChangeText={setEditName} />
               <View className="flex-row justify-between">
                 <View className="flex-1 mr-2">
@@ -179,7 +206,7 @@ export const ProductDetailScreen = ({ route, navigation }: any) => {
               <Input label="Purchase Price (₹)" value={editPurchasePrice} onChangeText={setEditPurchasePrice} keyboardType="numeric" />
               <Input label="Current Stock Quantity" value={editStock} onChangeText={setEditStock} keyboardType="numeric" />
 
-              <View className="mt-4 pb-6">
+              <View className="mt-2 pb-6">
                 <Button title="Save Product Changes" onPress={handleUpdate} />
               </View>
             </ScrollView>

@@ -11,7 +11,6 @@ export const SyncSettingsScreen = ({ navigation }: any) => {
   const { activeBusiness } = useAuth();
   const { syncStatus, pendingCount, triggerSync } = useSync();
 
-  // Fetch breakdown of unsynced rows across all local tables
   const pendingBreakdown = {
     parties: db.getFirstSync<any>('SELECT COUNT(*) as c FROM parties WHERE is_synced = 0')?.c || 0,
     products: db.getFirstSync<any>('SELECT COUNT(*) as c FROM products WHERE is_synced = 0')?.c || 0,
@@ -31,46 +30,57 @@ export const SyncSettingsScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
       {/* Header */}
-      <View className="p-4 border-b border-slate-200 bg-white flex-row items-center justify-between">
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#0f172a" />
+      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+          className="p-1.5 bg-slate-100 rounded-xl mr-2"
+        >
+          <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </TouchableOpacity>
-        <Text className="text-base font-bold text-ink-primary">Cloud Sync Center</Text>
-        <View style={{ width: 24 }} />
+        <Text className="text-base font-black text-slate-900 tracking-tight">Cloud Sync Center</Text>
+        <View className="w-8" />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* Status Card */}
-        <View className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4 items-center">
+      <ScrollView contentContainerStyle={{ padding: 16 }} showsVerticalScrollIndicator={false}>
+        {/* Status Radar Card */}
+        <View className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs mb-4 items-center">
           <View className="mb-2">
             <SyncBadge status={syncStatus} pendingCount={pendingCount} />
           </View>
-          <Text className="text-lg font-bold text-ink-primary mt-2">
+          <Text className="text-xl font-black text-slate-900 mt-2 text-center">
             {pendingCount === 0 ? 'All Records Backed Up' : `${pendingCount} Local Changes Pending`}
           </Text>
-          <Text className="text-xs text-ink-secondary text-center mt-1">
-            Delta Sync pushes offline changes automatically when connected.
+          <Text className="text-xs text-slate-400 text-center mt-1 font-medium">
+            Delta Sync pushes offline changes automatically when connected to your backend.
           </Text>
         </View>
 
-        {/* Entity Breakdown */}
-        <View className="bg-white p-4 rounded-xl border border-slate-200 mb-6">
-          <Text className="text-xs font-bold text-ink-secondary uppercase mb-3">Unsynced Queue</Text>
-          <View className="flex-row justify-between py-2 border-b border-slate-100">
-            <Text className="text-sm text-ink-primary">Parties & Customers</Text>
-            <Text className="text-sm font-bold text-ink-primary">{pendingBreakdown.parties}</Text>
+        {/* Entity Breakdown Table */}
+        <View className="bg-white p-5 rounded-3xl border border-slate-200/80 mb-6 shadow-xs">
+          <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
+            Offline Changes Queue
+          </Text>
+          <View className="flex-row justify-between py-2.5 border-b border-slate-100">
+            <Text className="text-sm font-medium text-slate-700">Parties & Customers</Text>
+            <Text className="text-sm font-black text-slate-900">{pendingBreakdown.parties}</Text>
           </View>
-          <View className="flex-row justify-between py-2 border-b border-slate-100">
-            <Text className="text-sm text-ink-primary">Products & Inventory</Text>
-            <Text className="text-sm font-bold text-ink-primary">{pendingBreakdown.products}</Text>
+          <View className="flex-row justify-between py-2.5 border-b border-slate-100">
+            <Text className="text-sm font-medium text-slate-700">Products & Inventory</Text>
+            <Text className="text-sm font-black text-slate-900">{pendingBreakdown.products}</Text>
           </View>
-          <View className="flex-row justify-between py-2">
-            <Text className="text-sm text-ink-primary">Sales & Expenses</Text>
-            <Text className="text-sm font-bold text-ink-primary">{pendingBreakdown.transactions}</Text>
+          <View className="flex-row justify-between py-2.5">
+            <Text className="text-sm font-medium text-slate-700">Invoices & Expenses</Text>
+            <Text className="text-sm font-black text-slate-900">{pendingBreakdown.transactions}</Text>
           </View>
         </View>
 
-        <Button title="Force Sync Now" onPress={handleManualSync} loading={syncStatus === 'syncing'} />
+        <Button
+          title="Force Sync With Server"
+          icon={<Ionicons name="cloud-upload-outline" size={18} color="#fff" />}
+          onPress={handleManualSync}
+          loading={syncStatus === 'syncing'}
+        />
       </ScrollView>
     </SafeAreaView>
   );

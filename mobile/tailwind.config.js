@@ -37,10 +37,20 @@ module.exports = {
           DEFAULT: '#D97706', // Amber-600 (Unpaid/Alert)
           light: '#FFFBEB',   // Amber-50 Badge Fill
         },
+        hero: {
+          DEFAULT: '#0F172A', // Slate-900 Dark Hero
+          card: '#1E293B',    // Slate-800 Hero Card
+          border: '#334155',  // Slate-700 Hero Border
+        },
+        whatsapp: {
+          DEFAULT: '#25D366',
+          dark: '#128C7E',
+        },
       },
       borderRadius: {
         'xl': '12px',
         '2xl': '16px',
+        '3xl': '24px',
       },
     },
   },

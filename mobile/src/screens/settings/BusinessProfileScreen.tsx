@@ -6,14 +6,12 @@ import { db } from '../../database/sqlite';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { getCurrentISODate } from '../../utils/dates';
-
 import { apiClient } from '../../api/client';
 import { isValidIndianPhone, isValidGSTIN, extractStateCodeFromGSTIN } from '../../utils/phone';
 
 export const BusinessProfileScreen = ({ navigation }: any) => {
   const { activeBusiness, refreshBusiness, logout } = useAuth();
 
-  // Local form state
   const [businessName, setBusinessName] = useState(activeBusiness?.businessName || '');
   const [phone, setPhone] = useState(activeBusiness?.phone || '');
   const [email, setEmail] = useState(activeBusiness?.email || '');
@@ -27,7 +25,6 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
   const [footerNote, setFooterNote] = useState(activeBusiness?.invoiceFooterNote || '');
   const [saving, setSaving] = useState(false);
 
-  // Automatically update state code if user types a valid GSTIN
   const handleGstinChange = (text: string) => {
     setGstin(text);
     if (text.length >= 2) {
@@ -36,7 +33,6 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
     }
   };
 
-  // Save profile updates to local SQLite and sync with server
   const handleSave = async () => {
     if (!businessName.trim() || !phone.trim() || !activeBusiness?.id) {
       Alert.alert('Required', 'Business name and phone number are required.');
@@ -70,7 +66,6 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         invoiceFooterNote: footerNote.trim() || null,
       };
 
-      // 1. Try updating cloud backend
       let isSynced = 0;
       try {
         await apiClient.put(`/business/${activeBusiness.id}`, payload);
@@ -79,7 +74,6 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         console.warn('Could not sync business profile immediately, saved offline:', cloudErr);
       }
 
-      // 2. Persist in local SQLite
       db.runSync(
         `UPDATE business_profile SET
           business_name = ?, phone = ?, email = ?, gstin = ?, state_code = ?,
@@ -125,18 +119,30 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
       {/* Top Header */}
-      <View className="p-4 border-b border-slate-200 bg-white flex-row items-center justify-between">
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#0f172a" />
+      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          activeOpacity={0.7}
+          className="p-1.5 bg-slate-100 rounded-xl mr-2"
+        >
+          <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </TouchableOpacity>
-        <Text className="text-base font-bold text-ink-primary">Store Settings</Text>
-        <View style={{ width: 24 }} />
+        <Text className="text-base font-black text-slate-900 tracking-tight">Store Settings</Text>
+        <View className="w-8" />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16 }}>
-        {/* General Business Info */}
-        <View className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
-          <Text className="text-xs font-bold text-ink-secondary uppercase mb-3">Shop Profile</Text>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        {/* Shop Profile Section */}
+        <View className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs mb-4">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-blue-50 items-center justify-center mr-2.5">
+              <Ionicons name="storefront-outline" size={17} color="#2563eb" />
+            </View>
+            <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Business Profile
+            </Text>
+          </View>
+
           <Input label="Store / Business Name *" value={businessName} onChangeText={setBusinessName} />
           <Input label="Contact Phone *" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <Input label="Billing Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
@@ -145,36 +151,51 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           <Input label="Store Address" value={address} onChangeText={setAddress} multiline />
         </View>
 
-        {/* Banking & UPI Payment Info */}
-        <View className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
-          <Text className="text-xs font-bold text-ink-secondary uppercase mb-3">Bank & UPI Settlement</Text>
-          <Input label="UPI ID (for bill QR codes)" value={upiId} onChangeText={setUpiId} autoCapitalize="none" />
+        {/* Banking & Settlement Section */}
+        <View className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs mb-4">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-emerald-50 items-center justify-center mr-2.5">
+              <Ionicons name="card-outline" size={17} color="#059669" />
+            </View>
+            <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Bank & UPI Settlement
+            </Text>
+          </View>
+
+          <Input label="UPI ID (for bill QR code)" value={upiId} onChangeText={setUpiId} autoCapitalize="none" />
           <Input label="Bank Name" value={bankName} onChangeText={setBankName} />
           <Input label="Bank Account Number" value={bankAccountNo} onChangeText={setBankAccountNo} keyboardType="number-pad" />
           <Input label="Bank IFSC Code" value={bankIfsc} onChangeText={setBankIfsc} autoCapitalize="characters" />
           <Input label="Custom Invoice Footer Note" value={footerNote} onChangeText={setFooterNote} />
         </View>
 
-        {/* Save & Sign Out Controls */}
-        <View className="mb-4">
+        {/* Save Button */}
+        <View className="mb-3">
           <Button title="Save Profile Changes" onPress={handleSave} loading={saving} />
         </View>
 
-        {/* Sync Diagnostics Navigation Button */}
+        {/* Sync Center Navigation */}
         <TouchableOpacity
           onPress={() => navigation.navigate('SyncSettings')}
-          className="bg-white border border-slate-200 p-3.5 rounded-xl items-center mb-3 flex-row justify-center active:opacity-75"
+          activeOpacity={0.75}
+          className="bg-white border border-slate-200/80 p-4 rounded-2xl items-center mb-3 flex-row justify-center shadow-xs"
         >
-          <Ionicons name="sync-outline" size={18} color="#0f172a" className="mr-2" />
-          <Text className="text-sm font-bold text-ink-primary ml-2 uppercase">Sync Diagnostics</Text>
+          <Ionicons name="sync-outline" size={18} color="#0f172a" />
+          <Text className="text-xs font-bold text-slate-900 ml-2 uppercase tracking-wide">
+            Cloud Sync Diagnostics
+          </Text>
         </TouchableOpacity>
 
         {/* Sign Out Button */}
         <TouchableOpacity
           onPress={handleLogout}
-          className="bg-rose-50 border border-rose-200 p-3.5 rounded-xl items-center mb-8 active:opacity-75"
+          activeOpacity={0.75}
+          className="bg-rose-50/70 border border-rose-200/70 p-4 rounded-2xl items-center mb-6 flex-row justify-center"
         >
-          <Text className="text-sm font-bold text-danger uppercase">Sign Out of Account</Text>
+          <Ionicons name="log-out-outline" size={18} color="#e11d48" />
+          <Text className="text-xs font-bold text-rose-600 ml-2 uppercase tracking-wide">
+            Sign Out of Account
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

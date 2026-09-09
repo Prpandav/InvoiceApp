@@ -26,13 +26,10 @@ export const InvoiceListScreen = ({ navigation }: any) => {
 
   useFocusEffect(loadTransactions);
 
-  // Filter by Tab (All / Sale / Expense) and Search query
   const filteredList = useMemo(() => {
     return allTransactions.filter((item) => {
-      // Tab filter
       const matchesTab = activeTab === 'ALL' || item.transactionType === activeTab;
 
-      // Search filter
       const query = searchQuery.toLowerCase();
       const matchesSearch =
         !searchQuery ||
@@ -63,54 +60,62 @@ export const InvoiceListScreen = ({ navigation }: any) => {
             navigation.navigate('InvoiceDetail', { transactionId: item.id });
           }
         }}
-        activeOpacity={isExpense ? 1 : 0.7}
-        className="bg-white p-4 mb-2.5 rounded-xl border border-slate-200 shadow-sm"
+        activeOpacity={isExpense ? 1 : 0.75}
+        className="bg-white p-3.5 mb-2.5 rounded-2xl border border-slate-200/80 shadow-xs"
       >
         <View className="flex-row justify-between items-start">
-          <View className="flex-1 mr-2">
-            <View className="flex-row items-center">
+          <View className="flex-row items-center flex-1 mr-2">
+            <View
+              className={`w-10 h-10 rounded-xl items-center justify-center mr-3 ${
+                isExpense ? 'bg-rose-50 border border-rose-100' : 'bg-blue-50 border border-blue-100'
+              }`}
+            >
               <Ionicons
-                name={isExpense ? 'arrow-up-circle' : 'receipt-outline'}
+                name={isExpense ? 'wallet-outline' : 'receipt-outline'}
                 size={18}
                 color={isExpense ? '#e11d48' : '#2563eb'}
               />
-              <Text className="text-sm font-bold text-ink-primary ml-1.5">
-                {isExpense
-                  ? item.voidReason || item.invoiceNumber || 'Business Expense'
-                  : item.invoiceNumber || 'DRAFT INVOICE'}
-              </Text>
             </View>
 
-            <Text className="text-xs text-ink-secondary mt-1">
-              {isExpense ? 'Direct Expense' : item.partyName || 'Walk-in Customer'} •{' '}
-              {formatDisplayDate(item.date)}
-            </Text>
+            <View className="flex-1">
+              <View className="flex-row items-center">
+                <Text className="text-sm font-bold text-slate-900 mr-2" numberOfLines={1}>
+                  {isExpense
+                    ? item.voidReason || item.invoiceNumber || 'Business Expense'
+                    : item.invoiceNumber || 'DRAFT'}
+                </Text>
+                <Badge
+                  label={isExpense ? 'EXPENSE' : item.status}
+                  size="sm"
+                  variant={
+                    isExpense
+                      ? 'warning'
+                      : item.status === 'PAID'
+                      ? 'success'
+                      : item.status === 'PARTIAL'
+                      ? 'warning'
+                      : 'danger'
+                  }
+                />
+              </View>
+
+              <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
+                {isExpense ? 'Direct Cash Expense' : item.partyName || 'Walk-in Customer'} •{' '}
+                {formatDisplayDate(item.date)}
+              </Text>
+            </View>
           </View>
 
-          <Text
-            className={`text-base font-bold ${isExpense ? 'text-rose-600' : 'text-emerald-700'
-              }`}
-          >
-            {isExpense ? `- ${formatRupees(item.grandTotal)}` : formatRupees(item.grandTotal)}
-          </Text>
-        </View>
-
-        <View className="flex-row justify-between items-center mt-3 pt-2 border-t border-slate-100">
-          <Badge
-            label={isExpense ? 'EXPENSE' : item.status}
-            variant={
-              isExpense
-                ? 'warning'
-                : item.status === 'PAID'
-                  ? 'success'
-                  : item.status === 'PARTIAL'
-                    ? 'warning'
-                    : 'danger'
-            }
-          />
-          <Text className="text-xs font-semibold text-ink-secondary">
-            Mode: {item.paymentMode}
-          </Text>
+          <View className="items-end">
+            <Text
+              className={`text-sm font-black ${isExpense ? 'text-rose-600' : 'text-slate-900'}`}
+            >
+              {isExpense ? `- ${formatRupees(item.grandTotal)}` : formatRupees(item.grandTotal)}
+            </Text>
+            <Text className="text-[10px] font-bold text-slate-400 uppercase mt-0.5">
+              {item.paymentMode}
+            </Text>
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -118,76 +123,73 @@ export const InvoiceListScreen = ({ navigation }: any) => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
-      {/* Header */}
-      <View className="p-4 border-b border-slate-200 bg-white flex-row justify-between items-center">
+      {/* Top Header */}
+      <View className="px-5 py-3.5 border-b border-slate-200/70 bg-white flex-row justify-between items-center shadow-xs">
         <View>
-          <Text className="text-xl font-bold text-ink-primary">Transactions</Text>
-          <Text className="text-xs text-ink-secondary">
+          <Text className="text-xl font-black text-slate-900 tracking-tight">Transactions</Text>
+          <Text className="text-xs text-slate-500 font-medium mt-0.5">
             {salesCount} Sales • {expenseCount} Expenses
           </Text>
         </View>
+
         <TouchableOpacity
           onPress={() => navigation.navigate('CreateInvoice')}
-          className="bg-brand-600 px-3.5 py-2 rounded-xl flex-row items-center shadow-sm"
+          activeOpacity={0.85}
+          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm"
         >
-          <Ionicons name="add" size={18} color="#fff" />
-          <Text className="text-white font-bold text-xs ml-1">NEW BILL</Text>
+          <Ionicons name="add" size={17} color="#fff" />
+          <Text className="text-white font-bold text-xs ml-1 tracking-wide">NEW BILL</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Segmented Filter Tabs */}
-      <View className="flex-row bg-slate-100 p-1 mx-4 mt-3 rounded-xl border border-slate-200">
-        <TouchableOpacity
-          onPress={() => setActiveTab('ALL')}
-          className={`flex-1 py-1.5 rounded-lg items-center ${activeTab === 'ALL' ? 'bg-white shadow-sm' : ''
-            }`}
-        >
-          <Text
-            className={`text-xs font-bold ${activeTab === 'ALL' ? 'text-brand-600' : 'text-ink-secondary'
-              }`}
-          >
-            All ({allTransactions.length})
-          </Text>
-        </TouchableOpacity>
+      {/* Segmented Filter Pills */}
+      <View className="flex-row bg-slate-200/60 p-1 mx-4 mt-3 rounded-2xl">
+        {(['ALL', 'SALE', 'EXPENSE'] as FilterType[]).map((tab) => {
+          const isSelected = activeTab === tab;
+          const label =
+            tab === 'ALL'
+              ? `All (${allTransactions.length})`
+              : tab === 'SALE'
+              ? `Sales (${salesCount})`
+              : `Expenses (${expenseCount})`;
 
-        <TouchableOpacity
-          onPress={() => setActiveTab('SALE')}
-          className={`flex-1 py-1.5 rounded-lg items-center ${activeTab === 'SALE' ? 'bg-white shadow-sm' : ''
-            }`}
-        >
-          <Text
-            className={`text-xs font-bold ${activeTab === 'SALE' ? 'text-brand-600' : 'text-ink-secondary'
+          return (
+            <TouchableOpacity
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              activeOpacity={0.8}
+              className={`flex-1 py-2 rounded-xl items-center justify-center ${
+                isSelected ? 'bg-white shadow-xs' : ''
               }`}
-          >
-            Sales ({salesCount})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveTab('EXPENSE')}
-          className={`flex-1 py-1.5 rounded-lg items-center ${activeTab === 'EXPENSE' ? 'bg-white shadow-sm' : ''
-            }`}
-        >
-          <Text
-            className={`text-xs font-bold ${activeTab === 'EXPENSE' ? 'text-rose-600' : 'text-ink-secondary'
-              }`}
-          >
-            Expenses ({expenseCount})
-          </Text>
-        </TouchableOpacity>
+            >
+              <Text
+                className={`text-xs font-bold ${
+                  isSelected ? 'text-slate-900' : 'text-slate-500'
+                }`}
+              >
+                {label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Search Input */}
-      <View className="p-3 bg-white border-b border-slate-100 mt-2">
-        <View className="flex-row items-center bg-slate-100 rounded-xl px-3 py-2">
-          <Ionicons name="search" size={16} color="#64748b" />
+      <View className="px-4 py-2.5">
+        <View className="flex-row items-center bg-white border border-slate-200/80 rounded-xl px-3 h-11 shadow-xs">
+          <Ionicons name="search" size={16} color="#94A3B8" />
           <TextInput
             placeholder="Search bills, customer, category..."
             value={searchQuery}
             onChangeText={setSearchQuery}
-            className="flex-1 ml-2 text-sm text-ink-primary"
-            placeholderTextColor="#94a3b8"
+            className="flex-1 ml-2 text-sm text-slate-900 font-medium"
+            placeholderTextColor="#94A3B8"
           />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={16} color="#94A3B8" />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
 
@@ -196,12 +198,15 @@ export const InvoiceListScreen = ({ navigation }: any) => {
         data={filteredList}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        contentContainerStyle={{ padding: 16 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
         ListEmptyComponent={
-          <View className="p-10 items-center">
-            <Ionicons name="receipt-outline" size={48} color="#cbd5e1" />
-            <Text className="text-center text-ink-secondary mt-3 text-sm">
-              No transactions found in this view.
+          <View className="p-12 items-center bg-white rounded-3xl mx-4 mt-4 border border-dashed border-slate-200">
+            <View className="w-12 h-12 rounded-2xl bg-blue-50 items-center justify-center mb-2">
+              <Ionicons name="receipt-outline" size={24} color="#2563eb" />
+            </View>
+            <Text className="text-sm font-bold text-slate-800">No Transactions Found</Text>
+            <Text className="text-xs text-slate-400 text-center mt-1">
+              Try changing the search query or tab filter.
             </Text>
           </View>
         }

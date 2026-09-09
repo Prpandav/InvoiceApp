@@ -245,101 +245,104 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 14 }}>
             {/* Net Cash In Drawer Hero Card */}
-            <View className="bg-emerald-700 rounded-2xl p-4 shadow-md mb-4">
-              <Text className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">
-                Expected Physical Cash in Drawer
-              </Text>
+            <View className="bg-slate-900 rounded-2xl p-5 shadow-lg mb-4 border border-slate-800">
+              <View className="flex-row items-center justify-between mb-1">
+                <Text className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  Expected Cash In Drawer
+                </Text>
+                <View className="w-2 h-2 rounded-full bg-emerald-400" />
+              </View>
               <Text className="text-3xl font-black text-white mt-1">
                 {formatRupees(summary.netCashInDrawer)}
               </Text>
-              <Text className="text-[11px] text-emerald-200 mt-1">
-                Cash Sales + Cash Udhar Collected - Cash Expenses
+              <Text className="text-[11px] text-slate-400 mt-1">
+                Physical Cash = Cash Sales + Cash Recovered - Cash Out
               </Text>
             </View>
 
             {/* Sales & Billing Breakdown */}
-            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+            <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-3 shadow-xs">
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Billed Sales Summary
               </Text>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">Total Billed Revenue</Text>
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">Total Billed Revenue</Text>
                 <Text className="text-sm font-black text-slate-900">
                   {formatRupees(summary.grossSales)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-slate-600">Total Invoices Created</Text>
+              <View className="flex-row justify-between py-2">
+                <Text className="text-sm font-medium text-slate-600">Total Invoices Created</Text>
                 <Text className="text-sm font-bold text-slate-900">
-                  {summary.billsCount}
+                  {summary.billsCount} {summary.billsCount === 1 ? 'Bill' : 'Bills'}
                 </Text>
               </View>
             </View>
 
             {/* Inflows / Collection Breakdown */}
-            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+            <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-3 shadow-xs">
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                Payment Inflow (Money Received)
+                Payment Inflows (Money In)
               </Text>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">Cash Received</Text>
-                <Text className="text-sm font-bold text-emerald-700">
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">Cash Received</Text>
+                <Text className="text-sm font-bold text-emerald-600">
                   {formatRupees(summary.cashInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">UPI / QR Codes</Text>
-                <Text className="text-sm font-bold text-blue-700">
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">UPI / QR Codes</Text>
+                <Text className="text-sm font-bold text-blue-600">
                   {formatRupees(summary.upiInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">Card / Bank Transfers</Text>
-                <Text className="text-sm font-bold text-indigo-700">
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">Card / Bank Transfers</Text>
+                <Text className="text-sm font-bold text-indigo-600">
                   {formatRupees(summary.otherInflow)}
                 </Text>
               </View>
-              <View className="flex-row justify-between pt-2">
-                <Text className="text-sm font-black text-slate-900">Total Inflow Collected</Text>
-                <Text className="text-base font-black text-emerald-700">
+              <View className="flex-row justify-between pt-2.5">
+                <Text className="text-sm font-black text-slate-900">Total Collections</Text>
+                <Text className="text-base font-black text-emerald-600">
                   {formatRupees(summary.totalCollected)}
                 </Text>
               </View>
             </View>
 
             {/* Udhar (Credit) Movement */}
-            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-3 shadow-xs">
+            <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-3 shadow-xs">
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                Udhar (Credit) Activity
+                Udhar Movement
               </Text>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">New Credit Given Today</Text>
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">New Udhar Given Today</Text>
                 <Text className="text-sm font-bold text-rose-600">
                   + {formatRupees(summary.newUdharGiven)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-slate-600">Old Udhar Collected Today</Text>
-                <Text className="text-sm font-bold text-emerald-700">
+              <View className="flex-row justify-between py-2">
+                <Text className="text-sm font-medium text-slate-600">Old Udhar Recovered Today</Text>
+                <Text className="text-sm font-bold text-emerald-600">
                   - {formatRupees(summary.udharRecovered)}
                 </Text>
               </View>
             </View>
 
             {/* Outflows / Expenses */}
-            <View className="bg-white p-4 rounded-2xl border border-slate-200 mb-5 shadow-xs">
+            <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-5 shadow-xs">
               <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
                 Expenses (Cash Out)
               </Text>
-              <View className="flex-row justify-between py-1.5 border-b border-slate-100">
-                <Text className="text-sm text-slate-600">Cash Expenses</Text>
+              <View className="flex-row justify-between py-2 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-600">Cash Register Outflow</Text>
                 <Text className="text-sm font-bold text-rose-600">
                   - {formatRupees(summary.cashExpenses)}
                 </Text>
               </View>
-              <View className="flex-row justify-between py-1.5">
-                <Text className="text-sm text-slate-600">Total Expenses (All Modes)</Text>
-                <Text className="text-sm font-black text-rose-700">
+              <View className="flex-row justify-between py-2">
+                <Text className="text-sm font-medium text-slate-600">Total Expenses (All Modes)</Text>
+                <Text className="text-sm font-bold text-rose-600">
                   - {formatRupees(summary.totalExpenses)}
                 </Text>
               </View>
@@ -347,18 +350,16 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
 
             {/* Action Buttons */}
             <View className="flex-row space-x-2">
-              <TouchableOpacity
-                onPress={handleShareSummary}
-                className="flex-1 mr-2 bg-slate-900 py-3.5 rounded-xl flex-row justify-center items-center active:bg-slate-800"
-              >
-                <Ionicons name="share-social-outline" size={18} color="#fff" />
-                <Text className="text-white font-bold text-xs ml-1.5 uppercase tracking-wide">
-                  Share Report
-                </Text>
-              </TouchableOpacity>
-
+              <View className="flex-1 mr-2">
+                <Button
+                  title="Share Report"
+                  variant="whatsapp"
+                  icon={<Ionicons name="logo-whatsapp" size={18} color="#fff" />}
+                  onPress={handleShareSummary}
+                />
+              </View>
               <View className="flex-1 ml-2">
-                <Button title="Close" onPress={onClose} />
+                <Button title="Close" variant="secondary" onPress={onClose} />
               </View>
             </View>
           </ScrollView>

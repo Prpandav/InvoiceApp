@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, Alert, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { apiClient } from '../../api/client';
@@ -12,6 +13,7 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
@@ -44,18 +46,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas">
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} className="px-6 py-8">
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+        className="px-6 py-10"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Brand Header */}
         <View className="mb-8 items-center">
-          <View className="w-14 h-14 bg-brand-600 rounded-2xl items-center justify-center mb-3 shadow-sm">
-            <Text className="text-white font-bold text-2xl">IA</Text>
+          <View className="w-16 h-16 bg-slate-900 rounded-3xl items-center justify-center mb-4 shadow-xl shadow-slate-900/30 border border-slate-800">
+            <Ionicons name="receipt" size={30} color="#38bdf8" />
           </View>
-          <Text className="text-2xl font-bold text-ink-primary">Sign in to InvoiceApp</Text>
-          <Text className="text-ink-secondary text-sm mt-1 text-center">
+          <Text className="text-2xl font-black text-slate-900 tracking-tight">Welcome Back</Text>
+          <Text className="text-slate-500 text-sm mt-1 text-center font-medium">
             Fast GST billing, party ledgers & offline sync
           </Text>
+
+          <View className="mt-3 flex-row items-center bg-blue-50/80 px-3 py-1 rounded-full border border-blue-200/60">
+            <Ionicons name="shield-checkmark" size={13} color="#2563eb" />
+            <Text className="text-[11px] font-bold text-blue-700 ml-1.5 uppercase tracking-wider">
+              Offline-First Ready
+            </Text>
+          </View>
         </View>
 
-        <View className="bg-surface-card p-6 rounded-2xl border border-slate-200 shadow-sm">
+        {/* Form Card */}
+        <View className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
           <Input
             label="Email Address"
             placeholder="owner@business.com"
@@ -63,6 +78,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             onChangeText={setEmail}
             autoCapitalize="none"
             keyboardType="email-address"
+            prefix={<Ionicons name="mail-outline" size={18} color="#94A3B8" />}
           />
 
           <Input
@@ -70,18 +86,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             placeholder="••••••••"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            secureTextEntry={!showPassword}
+            prefix={<Ionicons name="lock-closed-outline" size={18} color="#94A3B8" />}
+            suffix={
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7}>
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={18}
+                  color="#94A3B8"
+                />
+              </TouchableOpacity>
+            }
           />
 
-          <View className="mt-3">
-            <Button title="Sign In" onPress={handleLogin} loading={loading} />
+          <View className="mt-2">
+            <Button
+              title="Sign In to Store"
+              size="lg"
+              onPress={handleLogin}
+              loading={loading}
+              icon={<Ionicons name="arrow-forward" size={18} color="#fff" />}
+              iconPosition="right"
+            />
           </View>
         </View>
 
+        {/* Switch to Register */}
         <View className="flex-row justify-center items-center mt-6">
-          <Text className="text-sm text-ink-secondary">New to InvoiceApp? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-            <Text className="text-brand-600 font-bold text-sm">Create Account</Text>
+          <Text className="text-sm text-slate-500 font-medium">New to InvoiceApp? </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Register')} activeOpacity={0.7}>
+            <Text className="text-brand-600 font-bold text-sm">Create an Account</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
