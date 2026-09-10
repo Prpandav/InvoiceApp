@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Alert } from 'react-native';
+import { View, Text, ScrollView, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
-import { PartyType } from '../../types/models';
+import { Party, PartyType } from '../../types/models';
 import { partyDao } from '../../database/dao/partyDao';
 import { useAuth } from '../../hooks/useAuth';
 import { parseRupeesToPaise } from '../../utils/currency';
@@ -10,15 +10,16 @@ import { isValidIndianPhone, isValidGSTIN, extractStateCodeFromGSTIN } from '../
 
 interface PartyFormProps {
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess?: (createdParty?: Party) => void;
+  defaultType?: PartyType;
 }
 
-export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
+export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess, defaultType = 'CUSTOMER' }) => {
   const { activeBusiness } = useAuth();
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [type, setType] = useState<PartyType>('CUSTOMER');
+  const [type, setType] = useState<PartyType>(defaultType);
   const [gstin, setGstin] = useState('');
   const [stateCode, setStateCode] = useState(activeBusiness?.stateCode || '24');
   const [openingBalance, setOpeningBalance] = useState('');
@@ -49,7 +50,7 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
     }
 
     try {
-      partyDao.create({
+      const created = partyDao.create({
         businessId: activeBusiness.id,
         name: name.trim(),
         phoneNumber: phone.trim() || null,
@@ -59,7 +60,7 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
         balance: parseRupeesToPaise(openingBalance),
         address: address.trim() || null,
       });
-      onSuccess();
+      onSuccess?.(created);
     } catch (error) {
       console.error(error);
       Alert.alert('Error', 'Failed to save party.');
@@ -67,15 +68,21 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
   };
 
   return (
-    <View className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg">
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg"
+    >
       <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
         <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
-          Add New Party
+          {type === 'SUPPLIER' ? 'Add New Supplier' : 'Add New Customer'}
         </Text>
         <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
-        
+      <ScrollView
+        contentContainerStyle={{ padding: 20 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Type Selector */}
         <View className="flex-row mb-5 gap-2">
           {['CUSTOMER', 'SUPPLIER'].map((t) => (
@@ -101,6 +108,6 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess }) => {
           <Button title="Save Party" onPress={handleSave} />
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 };

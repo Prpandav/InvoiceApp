@@ -161,7 +161,10 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
       </View>
 
       <View className="flex-1 bg-surface-canvas">
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* Voided Alert Banner */}
         {isVoided && (
           <View className="bg-rose-50 border border-rose-300 p-4 rounded-2xl mb-4 shadow-xs">
@@ -237,7 +240,7 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
                   Billed To
                 </Text>
                 <Text className="text-xs font-bold text-slate-900 mt-0.5" numberOfLines={1}>
-                  {transaction.partyName || 'Walk-in Customer'}
+                  {transaction.partyName || 'Customer'}
                 </Text>
               </View>
               <Text className="text-[11px] text-slate-500 font-medium shrink-0">

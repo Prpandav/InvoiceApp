@@ -8,6 +8,7 @@ import {
   FlatList,
   Alert,
   TextInput,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,8 +24,9 @@ import { LineItemRow, InvoiceDraftItem } from '../../components/invoice/LineItem
 import { TaxSummaryCard } from '../../components/invoice/TaxSummaryCard';
 import { PaymentSelector } from '../../components/invoice/PaymentSelector';
 import { Button } from '../../components/common/Button';
+import { PartyForm } from '../../components/forms/PartyForm';
 
-export const CreateInvoiceScreen = ({ navigation }: any) => {
+export const CreateInvoiceScreen = ({ navigation, route }: any) => {
   const { activeBusiness } = useAuth();
 
   const [parties, setParties] = useState<Party[]>([]);
@@ -38,18 +40,48 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
 
   // Modals & Search States
   const [partyModalVisible, setPartyModalVisible] = useState(false);
+  const [partyFormModalVisible, setPartyFormModalVisible] = useState(false);
   const [productModalVisible, setProductModalVisible] = useState(false);
   const [productSearch, setProductSearch] = useState('');
   const [partySearch, setPartySearch] = useState('');
 
+  const handleBackPress = () => {
+    if (draftItems.length > 0) {
+      Alert.alert(
+        'Discard Bill?',
+        'You have items in your cart. Are you sure you want to discard this bill?',
+        [
+          { text: 'Keep Editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: () => navigation.goBack() },
+        ]
+      );
+      return true;
+    }
+    navigation.goBack();
+    return true;
+  };
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackPress);
+    return () => subscription.remove();
+  }, [draftItems]);
+
   useEffect(() => {
     if (activeBusiness?.id) {
-      setParties(partyDao.getAll(activeBusiness.id));
+      const allParties = partyDao.getAll(activeBusiness.id);
+      setParties(allParties);
       setProducts(productDao.getAll(activeBusiness.id));
-    }
-  }, [activeBusiness]);
 
-  const handleAddProduct = (prod: Product) => {
+      if (route?.params?.partyId) {
+        const found = allParties.find((p) => p.id === route.params.partyId);
+        if (found) setSelectedParty(found);
+      } else if (route?.params?.party) {
+        setSelectedParty(route.params.party);
+      }
+    }
+  }, [activeBusiness, route?.params]);
+
+  const executeAddProduct = (prod: Product) => {
     setProductModalVisible(false);
 
     const price = Number(prod.salePrice) || 0;
@@ -85,6 +117,21 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     }
     setDraftItems(newDrafts);
     updateDefaultPaid(newDrafts);
+  };
+
+  const handleAddProduct = (prod: Product) => {
+    if (prod.stockQuantity <= 0) {
+      Alert.alert(
+        'Out of Stock',
+        `"${prod.name}" has 0 stock available. Add to bill anyway?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Add Anyway', onPress: () => executeAddProduct(prod) },
+        ]
+      );
+      return;
+    }
+    executeAddProduct(prod);
   };
 
   const recalcLineItem = (item: InvoiceDraftItem) => {
@@ -162,7 +209,11 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     };
   }, [draftItems, selectedParty, activeBusiness]);
 
-  const updateDefaultPaid = (items: InvoiceDraftItem[]) => {
+  const updateDefaultPaid = (items: InvoiceDraftItem[], mode = paymentMode) => {
+    if (mode === 'CREDIT') {
+      setPaidInput('0');
+      return;
+    }
     let grand = 0;
     items.forEach((i) => {
       const taxCalc = calculateItemTax(
@@ -178,7 +229,21 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     setPaidInput((grand / 100).toString());
   };
 
+  const handleSelectPaymentMode = (mode: PaymentMode) => {
+    setPaymentMode(mode);
+    if (mode === 'CREDIT') {
+      setPaidInput('0');
+    } else if (paidInput === '0' || !paidInput) {
+      setPaidInput((totals.grand / 100).toString());
+    }
+  };
+
   const handleSaveInvoice = () => {
+    if (!selectedParty) {
+      Alert.alert('Customer Required', 'Please select or add a customer to generate this bill.');
+      return;
+    }
+
     if (draftItems.length === 0) {
       Alert.alert('Empty Bill', 'Please add at least one product.');
       return;
@@ -186,7 +251,9 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
     if (!activeBusiness?.id) return;
 
     const enteredPaidRupees = parseFloat(paidInput);
-    const paidAmountPaise = isNaN(enteredPaidRupees) ? totals.grand : Math.round(enteredPaidRupees * 100);
+    const paidAmountPaise = isNaN(enteredPaidRupees)
+      ? (paymentMode === 'CREDIT' ? 0 : totals.grand)
+      : Math.round(enteredPaidRupees * 100);
 
     if (paidAmountPaise > totals.grand) {
       Alert.alert('Invalid Amount', `Paid amount cannot exceed grand total (${formatRupees(totals.grand)}).`);
@@ -209,8 +276,8 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
           businessId: activeBusiness.id,
           transactionType: 'SALE',
           invoiceNumber,
-          partyId: selectedParty?.id || null,
-          placeOfSupplyStateCode: selectedParty?.stateCode || activeBusiness.stateCode || '24',
+          partyId: selectedParty.id,
+          placeOfSupplyStateCode: selectedParty.stateCode || activeBusiness.stateCode || '24',
           date: now,
           subtotal: totals.subtotal || 0,
           discountAmount: 0,
@@ -260,7 +327,7 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
       {/* Top Header */}
       <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
         <TouchableOpacity
-          onPress={() => navigation.goBack()}
+          onPress={handleBackPress}
           activeOpacity={0.7}
           className="p-1.5 bg-slate-100 rounded-xl"
         >
@@ -271,7 +338,10 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
       </View>
 
       <View className="flex-1 bg-surface-canvas">
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* Customer Selector Card */}
         <TouchableOpacity
           onPress={() => {
@@ -279,27 +349,49 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
             setPartyModalVisible(true);
           }}
           activeOpacity={0.75}
-          className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-4 flex-row justify-between items-center shadow-xs"
+          className={`p-4 rounded-2xl border mb-4 flex-row justify-between items-center shadow-xs ${
+            !selectedParty ? 'bg-amber-50/80 border-amber-300' : 'bg-white border-slate-200/80'
+          }`}
         >
           <View className="flex-row items-center flex-1 mr-2">
-            <View className="w-10 h-10 rounded-xl bg-blue-50 items-center justify-center mr-3 border border-blue-100">
-              <Ionicons name="person" size={18} color="#2563eb" />
+            <View
+              className={`w-10 h-10 rounded-xl items-center justify-center mr-3 border ${
+                !selectedParty ? 'bg-amber-100 border-amber-200' : 'bg-blue-50 border-blue-100'
+              }`}
+            >
+              <Ionicons name="person" size={18} color={!selectedParty ? '#d97706' : '#2563eb'} />
             </View>
             <View className="flex-1">
-              <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Customer / Billed To
+              <Text
+                className={`text-[10px] font-bold uppercase tracking-wider ${
+                  !selectedParty ? 'text-amber-700' : 'text-slate-400'
+                }`}
+              >
+                Customer / Billed To *
               </Text>
-              <Text className="text-sm font-bold text-slate-900 mt-0.5" numberOfLines={1}>
-                {selectedParty ? selectedParty.name : 'Walk-in Customer (Cash)'}
-              </Text>
-              {selectedParty?.gstin && (
-                <Text className="text-xs text-slate-500 font-medium">GSTIN: {selectedParty.gstin}</Text>
+              {selectedParty ? (
+                <>
+                  <Text className="text-sm font-bold text-slate-900 mt-0.5" numberOfLines={1}>
+                    {selectedParty.name}
+                  </Text>
+                  {selectedParty.phoneNumber ? (
+                    <Text className="text-xs text-slate-500 font-medium">{selectedParty.phoneNumber}</Text>
+                  ) : selectedParty.gstin ? (
+                    <Text className="text-xs text-slate-500 font-medium">GSTIN: {selectedParty.gstin}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text className="text-sm font-bold text-amber-900 mt-0.5">
+                  Select Customer (Required)
+                </Text>
               )}
             </View>
           </View>
           <View className="flex-row items-center">
-            <Text className="text-xs font-bold text-brand-600 mr-1">Change</Text>
-            <Ionicons name="chevron-forward" size={16} color="#2563eb" />
+            <Text className={`text-xs font-bold mr-1 ${!selectedParty ? 'text-amber-700' : 'text-brand-600'}`}>
+              {selectedParty ? 'Change' : '+ Select / Add'}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={!selectedParty ? '#b45309' : '#2563eb'} />
           </View>
         </TouchableOpacity>
 
@@ -314,17 +406,29 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
                 <Text className="text-xs font-bold text-brand-600">All Items →</Text>
               </TouchableOpacity>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="flex-row"
+              keyboardShouldPersistTaps="handled"
+            >
               {products.slice(0, 8).map((p) => (
                 <TouchableOpacity
                   key={p.id}
                   onPress={() => handleAddProduct(p)}
                   activeOpacity={0.75}
-                  className="bg-white border border-slate-200/80 mr-2 p-2.5 rounded-xl shadow-xs items-start"
+                  className="bg-white border border-slate-200/80 mr-2 p-2.5 rounded-xl shadow-xs items-start min-w-[110px]"
                 >
-                  <Text className="text-xs font-bold text-slate-900" numberOfLines={1}>
-                    {p.name}
-                  </Text>
+                  <View className="flex-row items-center justify-between w-full mb-1">
+                    <Text className="text-xs font-bold text-slate-900 flex-1 mr-1" numberOfLines={1}>
+                      {p.name}
+                    </Text>
+                    {p.stockQuantity <= 0 && (
+                      <View className="bg-rose-50 border border-rose-200 px-1 py-0.5 rounded">
+                        <Text className="text-[9px] font-black text-rose-600">0 Left</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text className="text-xs font-black text-brand-600 mt-0.5">
                     {formatRupees(p.salePrice)}
                   </Text>
@@ -390,7 +494,7 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
         {/* Payment and Financial Breakdown */}
         {draftItems.length > 0 && (
           <View className="mt-2">
-            <PaymentSelector selectedMode={paymentMode} onSelectMode={setPaymentMode} />
+            <PaymentSelector selectedMode={paymentMode} onSelectMode={handleSelectPaymentMode} />
 
             {/* Partial / Down-Payment Input */}
             <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-4 shadow-xs">
@@ -405,7 +509,9 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
                 className="border border-slate-200 rounded-xl p-3 text-lg font-black text-slate-900 bg-slate-50"
               />
               <Text className="text-[11px] text-slate-400 mt-1.5">
-                Default is full payment ({formatRupees(totals.grand)}). Enter 0 for full Udhar/Credit.
+                {paymentMode === 'CREDIT'
+                  ? 'Default for Udhar is ₹0.00 (Customer pays later). Enter any downpayment received.'
+                  : `Default is full payment (${formatRupees(totals.grand)}). Enter 0 for full Udhar/Credit.`}
               </Text>
             </View>
 
@@ -449,15 +555,28 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
       )}
       </View>
 
-      {/* Select Customer Modal with Search */}
+      {/* Select Customer Modal with Search & Add Customer Shortcut */}
       <Modal visible={partyModalVisible} animationType="slide" transparent>
         <View className="flex-1 justify-end bg-black/60">
           <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-lg font-black text-slate-900 tracking-tight">Select Customer</Text>
-              <TouchableOpacity onPress={() => setPartyModalVisible(false)} className="p-1">
-                <Ionicons name="close-circle" size={24} color="#94a3b8" />
-              </TouchableOpacity>
+              <Text className="text-lg font-black text-slate-900 tracking-tight">Select Customer *</Text>
+              <View className="flex-row items-center">
+                <TouchableOpacity
+                  onPress={() => {
+                    setPartyModalVisible(false);
+                    setPartyFormModalVisible(true);
+                  }}
+                  activeOpacity={0.75}
+                  className="bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-xl flex-row items-center mr-2"
+                >
+                  <Ionicons name="person-add" size={14} color="#2563eb" />
+                  <Text className="text-xs font-bold text-brand-600 ml-1">+ New Customer</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setPartyModalVisible(false)} className="p-1">
+                  <Ionicons name="close-circle" size={24} color="#94a3b8" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Search Customer Input */}
@@ -472,28 +591,28 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
               />
             </View>
 
-            {/* Walk-in Customer Fast Option */}
-            <TouchableOpacity
-              onPress={() => {
-                setSelectedParty(null);
-                setPartyModalVisible(false);
-              }}
-              activeOpacity={0.75}
-              className="p-3.5 mb-2 rounded-xl bg-blue-50 border border-blue-200/80 flex-row items-center"
-            >
-              <View className="w-8 h-8 rounded-lg bg-blue-600 items-center justify-center mr-3">
-                <Ionicons name="person" size={16} color="#fff" />
-              </View>
-              <View>
-                <Text className="font-bold text-sm text-blue-900">Walk-in Customer</Text>
-                <Text className="text-xs text-blue-700">Immediate cash/counter sale</Text>
-              </View>
-            </TouchableOpacity>
-
             <FlatList
               data={filteredParties}
               keyExtractor={(p) => p.id}
               showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <View className="py-8 items-center">
+                  <Text className="text-sm font-bold text-slate-700">No customer found</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setPartyModalVisible(false);
+                      setPartyFormModalVisible(true);
+                    }}
+                    className="mt-3 bg-brand-600 px-4 py-2 rounded-xl flex-row items-center"
+                  >
+                    <Ionicons name="add" size={16} color="#fff" />
+                    <Text className="text-xs font-bold text-white ml-1">
+                      {partySearch ? `Add "${partySearch}" as Customer` : 'Add New Customer'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              }
               renderItem={({ item }) => (
                 <TouchableOpacity
                   onPress={() => {
@@ -546,24 +665,53 @@ export const CreateInvoiceScreen = ({ navigation }: any) => {
               data={filteredProducts}
               keyExtractor={(p) => p.id}
               showsVerticalScrollIndicator={false}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  onPress={() => handleAddProduct(item)}
-                  activeOpacity={0.7}
-                  className="p-3.5 mb-2 rounded-xl border border-slate-200/80 flex-row justify-between items-center active:bg-slate-50"
-                >
-                  <View className="flex-1 mr-2">
-                    <Text className="font-bold text-sm text-slate-900">{item.name}</Text>
-                    <Text className="text-xs text-slate-500 font-medium mt-0.5">
-                      Stock: {item.stockQuantity} {item.unitOfMeasure} • Tax: {item.taxRate}%
-                    </Text>
-                  </View>
-                  <Text className="text-sm font-black text-brand-600">{formatRupees(item.salePrice)}</Text>
-                </TouchableOpacity>
-              )}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const isOutOfStock = item.stockQuantity <= 0;
+                return (
+                  <TouchableOpacity
+                    onPress={() => handleAddProduct(item)}
+                    activeOpacity={0.7}
+                    className="p-3.5 mb-2 rounded-xl border border-slate-200/80 flex-row justify-between items-center active:bg-slate-50"
+                  >
+                    <View className="flex-1 mr-2">
+                      <View className="flex-row items-center">
+                        <Text className="font-bold text-sm text-slate-900">{item.name}</Text>
+                        {isOutOfStock && (
+                          <View className="ml-2 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded">
+                            <Text className="text-[10px] font-black text-rose-600">0 Left</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text className="text-xs text-slate-500 font-medium mt-0.5">
+                        Stock: {item.stockQuantity} {item.unitOfMeasure} • Tax: {item.taxRate}%
+                      </Text>
+                    </View>
+                    <Text className="text-sm font-black text-brand-600">{formatRupees(item.salePrice)}</Text>
+                  </TouchableOpacity>
+                );
+              }}
             />
           </View>
         </View>
+      </Modal>
+
+      {/* Quick Add Customer Modal */}
+      <Modal visible={partyFormModalVisible} animationType="slide" transparent>
+        <PartyForm
+          defaultType="CUSTOMER"
+          onClose={() => setPartyFormModalVisible(false)}
+          onSuccess={(createdParty) => {
+            setPartyFormModalVisible(false);
+            if (activeBusiness?.id) {
+              const updated = partyDao.getAll(activeBusiness.id);
+              setParties(updated);
+            }
+            if (createdParty) {
+              setSelectedParty(createdParty);
+            }
+          }}
+        />
       </Modal>
     </SafeAreaView>
   );

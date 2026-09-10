@@ -103,7 +103,7 @@ export const InvoiceListScreen = ({ navigation }: any) => {
               </View>
 
               <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1} ellipsizeMode="tail">
-                {isExpense ? 'Direct Cash Expense' : item.partyName || 'Walk-in Customer'} •{' '}
+                {isExpense ? 'Direct Cash Expense' : item.partyName || 'Customer'} •{' '}
                 {formatDisplayDate(item.date)}
               </Text>
             </View>
@@ -207,6 +207,7 @@ export const InvoiceListScreen = ({ navigation }: any) => {
         data={filteredList}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
         ListEmptyComponent={
           <View className="p-12 items-center bg-white rounded-3xl mx-4 mt-4 border border-dashed border-slate-200">

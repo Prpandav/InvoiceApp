@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Input } from '../common/Input';
 import { Button } from '../common/Button';
 import { PaymentMode } from '../../types/models';
@@ -47,7 +47,10 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onClose, onSuccess }) 
   };
 
   return (
-    <View className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg">
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg"
+    >
       {/* Modal Header */}
       <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
         <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
@@ -56,7 +59,11 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onClose, onSuccess }) 
         <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Category Pills Grid */}
         <Text className="text-xs font-bold text-ink-secondary uppercase mb-2">Expense Category</Text>
         <View className="flex-row flex-wrap mb-4">
@@ -120,6 +127,6 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({ onClose, onSuccess }) 
           <Button title="Save Expense" onPress={handleSave} />
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 };

@@ -194,6 +194,7 @@ export const DashboardScreen = ({ navigation }: any) => {
         <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
         >
         {/* Deep Slate Hero Card: Inflow & Cash Drawer */}
@@ -359,7 +360,7 @@ export const DashboardScreen = ({ navigation }: any) => {
           </View>
         ) : (
           recentInvoices.map((item) => {
-            const initials = (item.partyName || 'Walk-in')
+            const initials = (item.partyName || 'Customer')
               .split(' ')
               .map((n) => n[0])
               .join('')
@@ -397,7 +398,7 @@ export const DashboardScreen = ({ navigation }: any) => {
                       </View>
                     </View>
                     <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1} ellipsizeMode="tail">
-                      {item.partyName || 'Walk-in Customer'} • {formatDisplayDate(item.date)}
+                      {item.partyName || 'Customer'} • {formatDisplayDate(item.date)}
                     </Text>
                   </View>
                 </View>

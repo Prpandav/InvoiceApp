@@ -24,7 +24,7 @@ export const formatThermalReceiptText = ({ business, transaction, items }: Therm
   // 2. Invoice and Customer info
   receipt += `INV: ${transaction.invoiceNumber || 'DRAFT'}\n`;
   receipt += `Date: ${formatDisplayDate(transaction.date)}\n`;
-  receipt += `Customer: ${transaction.partyName || 'Walk-in'}\n`;
+  receipt += `Customer: ${transaction.partyName || 'Customer'}\n`;
   receipt += `Mode: ${transaction.paymentMode}\n`;
   receipt += divider;
 

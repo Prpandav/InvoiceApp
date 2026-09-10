@@ -264,9 +264,10 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
       <View className="flex-1 bg-surface-canvas">
         <FlatList
           data={history}
-        keyExtractor={(item) => item.id}
-        renderItem={renderHistoryItem}
-        contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
+          keyExtractor={(item) => item.id}
+          renderItem={renderHistoryItem}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
         ListHeaderComponent={
           <View className="mb-4">
             {/* Net Balance Hero Card */}
@@ -354,7 +355,7 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
             title="+ New Bill"
             variant="dark"
             icon={<Ionicons name="receipt-outline" size={18} color="#fff" />}
-            onPress={() => navigation.navigate('CreateInvoice')}
+            onPress={() => navigation.navigate('CreateInvoice', { partyId: party.id })}
           />
         </View>
       </View>

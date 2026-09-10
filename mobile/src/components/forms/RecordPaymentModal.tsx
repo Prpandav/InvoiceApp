@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import { transactionDao } from '../../database/dao/transactionDao';
@@ -55,9 +64,13 @@ export const RecordPaymentModal: React.FC<Props> = ({
   };
 
   return (
-    <View className="flex-1 justify-end bg-black/50">
-      <View className="bg-white p-5 rounded-t-3xl">
-        <View className="flex-row justify-between items-center mb-4">
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      className="flex-1 justify-end bg-black/60"
+    >
+      <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
+        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View className="flex-row justify-between items-center mb-4">
           <View className="flex-1 min-w-0 mr-2">
             <Text className="text-lg font-bold text-ink-primary" numberOfLines={1}>Receive Payment</Text>
             <Text className="text-xs text-ink-secondary" numberOfLines={1}>{partyName}</Text>
@@ -108,7 +121,8 @@ export const RecordPaymentModal: React.FC<Props> = ({
         </View>
 
         <Button title="Save Payment In" onPress={handleSave} loading={loading} />
+        </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };

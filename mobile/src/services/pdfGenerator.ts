@@ -67,7 +67,7 @@ export const generateInvoiceHtml = ({ business, transaction, items }: InvoicePdf
       <div class="meta-section">
         <div class="box">
           <strong>Billed To:</strong>
-          <div>${transaction.partyName || 'Walk-in Customer'}</div>
+          <div>${transaction.partyName || 'Customer'}</div>
           <div>Payment Mode: <strong>${transaction.paymentMode}</strong></div>
           <div>Payment Status: <strong>${transaction.status}</strong></div>
         </div>
