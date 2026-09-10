@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Modal,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -166,15 +167,26 @@ export const DashboardScreen = ({ navigation }: any) => {
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Top App Bar */}
       <View className="px-5 py-3.5 bg-white border-b border-slate-200/70 flex-row justify-between items-center shadow-xs">
-        <View className="flex-1 mr-3">
-          <Text className="text-lg font-black text-slate-900 tracking-tight" numberOfLines={1}>
-            {activeBusiness?.businessName || 'Billing Desk'}
-          </Text>
-          <View className="flex-row items-center mt-0.5">
-            <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5" />
-            <Text className="text-xs font-medium text-slate-500">
-              GST: {activeBusiness?.gstin || 'Unregistered'}
+        <View className="flex-row items-center flex-1 mr-3 min-w-0">
+          {activeBusiness?.logoUri ? (
+            <View className="w-10 h-10 rounded-xl mr-2.5 bg-slate-50 border border-slate-200 overflow-hidden items-center justify-center shrink-0">
+              <Image
+                source={{ uri: activeBusiness.logoUri }}
+                className="w-full h-full"
+                resizeMode="contain"
+              />
+            </View>
+          ) : null}
+          <View className="flex-1 min-w-0">
+            <Text className="text-lg font-black text-slate-900 tracking-tight" numberOfLines={1}>
+              {activeBusiness?.businessName || 'Billing Desk'}
             </Text>
+            <View className="flex-row items-center mt-0.5">
+              <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 shrink-0" />
+              <Text className="text-xs font-medium text-slate-500" numberOfLines={1}>
+                GST: {activeBusiness?.gstin || 'Unregistered'}
+              </Text>
+            </View>
           </View>
         </View>
 

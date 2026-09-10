@@ -11,7 +11,7 @@ export const createBusinessProfile = async (req: AuthRequest, res: Response): Pr
       return;
     }
 
-    const { businessName, phone, email, gstin, stateCode, upiId, address } = req.body;
+    const { businessName, phone, email, gstin, stateCode, upiId, address, logoUri } = req.body;
 
     if (!businessName || !phone || !email) {
       res.status(400).json({ error: 'Business name, phone, and email are required' });
@@ -28,6 +28,7 @@ export const createBusinessProfile = async (req: AuthRequest, res: Response): Pr
         stateCode: stateCode || '24', // Defaulting to 24 (Gujarat) if not provided
         upiId,
         address,
+        logoUri: logoUri || null,
       },
     });
 
@@ -91,6 +92,7 @@ export const updateBusinessProfile = async (req: AuthRequest, res: Response): Pr
         bankAccountNo: data.bankAccountNo,
         bankIfsc: data.bankIfsc,
         address: data.address,
+        logoUri: data.logoUri !== undefined ? data.logoUri : undefined,
         invoiceFooterNote: data.invoiceFooterNote,
       },
     });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, Alert } from 'react-native';
+import { View, Text, ScrollView, Alert, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { apiClient } from '../../api/client';
@@ -18,6 +19,7 @@ export const SetupBusinessScreen = () => {
   const [stateCode, setStateCode] = useState('24'); // 24 = Gujarat default
   const [upiId, setUpiId] = useState('');
   const [address, setAddress] = useState('');
+  const [logoUri, setLogoUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleGstinChange = (text: string) => {
@@ -26,6 +28,34 @@ export const SetupBusinessScreen = () => {
       const derivedState = extractStateCodeFromGSTIN(text);
       setStateCode(derivedState);
     }
+  };
+
+  const handlePickLogo = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Denied', 'Permission to access gallery is required to upload a logo.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setLogoUri(result.assets[0].uri);
+      }
+    } catch (err) {
+      console.error('Error picking logo image:', err);
+      Alert.alert('Error', 'Failed to pick image from gallery.');
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoUri(null);
   };
 
   const handleSaveBusiness = async () => {
@@ -54,6 +84,7 @@ export const SetupBusinessScreen = () => {
         stateCode: stateCode.trim() || '24',
         upiId: upiId.trim() || null,
         address: address.trim() || null,
+        logoUri: logoUri || null,
       };
 
       const response = await apiClient.post('/business', payload);
@@ -73,7 +104,11 @@ export const SetupBusinessScreen = () => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas" edges={['top', 'left', 'right', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Header */}
         <View className="mb-6">
           <View className="flex-row items-center bg-blue-50/80 px-3 py-1 rounded-full border border-blue-200/60 self-start mb-2">
@@ -90,6 +125,46 @@ export const SetupBusinessScreen = () => {
 
         {/* Form Card */}
         <View className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs mb-6">
+          {/* Logo Picker Section */}
+          <View className="items-center mb-5 pb-4 border-b border-slate-100">
+            {logoUri ? (
+              <View className="relative">
+                <View className="w-20 h-20 rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden items-center justify-center">
+                  <Image
+                    source={{ uri: logoUri }}
+                    className="w-full h-full"
+                    resizeMode="contain"
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={handleRemoveLogo}
+                  className="absolute -top-2 -right-2 bg-rose-600 rounded-full p-1 shadow-sm z-10"
+                >
+                  <Ionicons name="close" size={12} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={handlePickLogo}
+                activeOpacity={0.8}
+                className="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 items-center justify-center"
+              >
+                <Ionicons name="camera-outline" size={26} color="#94a3b8" />
+                <Text className="text-[10px] font-bold text-slate-400 mt-1">Add Logo</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              onPress={handlePickLogo}
+              className="mt-2.5 bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-xl flex-row items-center"
+            >
+              <Ionicons name="image-outline" size={14} color="#2563eb" />
+              <Text className="text-xs font-bold text-brand-600 ml-1.5">
+                {logoUri ? 'Change Brand Logo' : 'Upload Brand Logo (Optional)'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <Input
             label="Shop / Business Name *"
             placeholder="e.g. Mahadev Traders"

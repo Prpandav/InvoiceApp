@@ -7,6 +7,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -184,6 +185,15 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
         <View className="bg-white rounded-3xl border border-slate-200/80 shadow-md overflow-hidden mb-4">
           {/* Shop Header Slip Section */}
           <View className="p-5 items-center bg-slate-50/60 border-b border-dashed border-slate-200">
+            {activeBusiness.logoUri ? (
+              <View className="w-16 h-16 rounded-2xl mb-2.5 bg-white border border-slate-200/80 overflow-hidden items-center justify-center">
+                <Image
+                  source={{ uri: activeBusiness.logoUri }}
+                  className="w-full h-full"
+                  resizeMode="contain"
+                />
+              </View>
+            ) : null}
             <Text className="text-lg font-black text-slate-900 tracking-tight text-center">
               {activeBusiness.businessName}
             </Text>

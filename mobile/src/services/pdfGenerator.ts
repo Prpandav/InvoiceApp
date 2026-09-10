@@ -1,5 +1,6 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system';
 import { BusinessProfile, Transaction, TransactionItem } from '../types/models';
 import { formatRupees } from '../utils/currency';
 import { formatDisplayDate } from '../utils/dates';
@@ -10,7 +11,21 @@ interface InvoicePdfData {
   items: TransactionItem[];
 }
 
-export const generateInvoiceHtml = ({ business, transaction, items }: InvoicePdfData): string => {
+export const generateInvoiceHtml = async ({ business, transaction, items }: InvoicePdfData): Promise<string> => {
+  let logoImgHtml = '';
+  if (business.logoUri) {
+    try {
+      const base64Data = await FileSystem.readAsStringAsync(business.logoUri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const ext = business.logoUri.split('.').pop()?.toLowerCase() || 'png';
+      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+      logoImgHtml = `<img src="data:${mime};base64,${base64Data}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
+    } catch (e) {
+      logoImgHtml = `<img src="${business.logoUri}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
+    }
+  }
+
   // Generate table rows for line items
   const itemsHtml = items
     .map(
@@ -35,7 +50,7 @@ export const generateInvoiceHtml = ({ business, transaction, items }: InvoicePdf
       <meta charset="utf-8" />
       <style>
         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 24px; color: #0f172a; font-size: 13px; }
-        .header { display: flex; justify-content: space-between; border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
+        .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
         .title { font-size: 22px; font-weight: bold; color: #1e3a8a; }
         .meta-section { display: flex; justify-content: space-between; margin-top: 16px; }
         .box { width: 48%; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; }
@@ -50,11 +65,14 @@ export const generateInvoiceHtml = ({ business, transaction, items }: InvoicePdf
     </head>
     <body>
       <div class="header">
-        <div>
-          <div class="title">${business.businessName}</div>
-          <div>${business.address || ''}</div>
-          <div>Phone: ${business.phone} | Email: ${business.email}</div>
-          <div><strong>GSTIN:</strong> ${business.gstin || 'Unregistered'}</div>
+        <div style="display: flex; align-items: center;">
+          ${logoImgHtml}
+          <div>
+            <div class="title">${business.businessName}</div>
+            <div>${business.address || ''}</div>
+            <div>Phone: ${business.phone} | Email: ${business.email}</div>
+            <div><strong>GSTIN:</strong> ${business.gstin || 'Unregistered'}</div>
+          </div>
         </div>
         <div style="text-align: right;">
           <h2 style="margin: 0; color: #2563eb;">TAX INVOICE</h2>
@@ -126,13 +144,13 @@ export const generateInvoiceHtml = ({ business, transaction, items }: InvoicePdf
 
 // Print directly using system print dialog
 export const printInvoiceDirect = async (data: InvoicePdfData): Promise<void> => {
-  const html = generateInvoiceHtml(data);
+  const html = await generateInvoiceHtml(data);
   await Print.printAsync({ html });
 };
 
 // Generate PDF and open system share sheet
 export const shareInvoicePdf = async (data: InvoicePdfData): Promise<void> => {
-  const html = generateInvoiceHtml(data);
+  const html = await generateInvoiceHtml(data);
   const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });

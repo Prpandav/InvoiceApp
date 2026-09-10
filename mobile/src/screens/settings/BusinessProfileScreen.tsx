@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../hooks/useAuth';
 import { db } from '../../database/sqlite';
 import { Input } from '../../components/common/Input';
@@ -23,6 +24,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
   const [bankAccountNo, setBankAccountNo] = useState(activeBusiness?.bankAccountNo || '');
   const [bankIfsc, setBankIfsc] = useState(activeBusiness?.bankIfsc || '');
   const [address, setAddress] = useState(activeBusiness?.address || '');
+  const [logoUri, setLogoUri] = useState<string | null>(activeBusiness?.logoUri || null);
   const [footerNote, setFooterNote] = useState(activeBusiness?.invoiceFooterNote || '');
   const [saving, setSaving] = useState(false);
 
@@ -32,6 +34,34 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
       const derivedState = extractStateCodeFromGSTIN(text);
       setStateCode(derivedState);
     }
+  };
+
+  const handlePickLogo = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        Alert.alert('Permission Denied', 'Permission to access gallery is required to upload a logo.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setLogoUri(result.assets[0].uri);
+      }
+    } catch (err) {
+      console.error('Error picking logo image:', err);
+      Alert.alert('Error', 'Failed to pick image from gallery.');
+    }
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoUri(null);
   };
 
   const handleSave = async () => {
@@ -64,6 +94,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         bankAccountNo: bankAccountNo.trim() || null,
         bankIfsc: bankIfsc.trim().toUpperCase() || null,
         address: address.trim() || null,
+        logoUri: logoUri || null,
         invoiceFooterNote: footerNote.trim() || null,
       };
 
@@ -79,7 +110,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         `UPDATE business_profile SET
           business_name = ?, phone = ?, email = ?, gstin = ?, state_code = ?,
           upi_id = ?, bank_name = ?, bank_account_no = ?, bank_ifsc = ?,
-          address = ?, invoice_footer_note = ?, updated_at = ?, is_synced = ?
+          address = ?, logo_uri = ?, invoice_footer_note = ?, updated_at = ?, is_synced = ?
          WHERE id = ?`,
         [
           payload.businessName,
@@ -92,6 +123,7 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           payload.bankAccountNo,
           payload.bankIfsc,
           payload.address,
+          payload.logoUri,
           payload.invoiceFooterNote,
           now,
           isSynced,
@@ -133,7 +165,79 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
       </View>
 
       <View className="flex-1 bg-surface-canvas">
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+        {/* Brand Logo Upload Card */}
+        <View className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs mb-4 items-center">
+          <View className="flex-row items-center mb-3 self-start">
+            <View className="w-8 h-8 rounded-xl bg-purple-50 items-center justify-center mr-2.5">
+              <Ionicons name="image-outline" size={17} color="#7c3aed" />
+            </View>
+            <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Brand Logo / Store Photo
+            </Text>
+          </View>
+
+          <View className="items-center my-2">
+            {logoUri ? (
+              <View className="relative">
+                <View className="w-24 h-24 rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden items-center justify-center">
+                  <Image
+                    source={{ uri: logoUri }}
+                    className="w-full h-full"
+                    resizeMode="contain"
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={handleRemoveLogo}
+                  className="absolute -top-2 -right-2 bg-rose-600 rounded-full p-1.5 shadow-sm z-10"
+                >
+                  <Ionicons name="close" size={12} color="#fff" />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={handlePickLogo}
+                activeOpacity={0.8}
+                className="w-24 h-24 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 items-center justify-center"
+              >
+                <Ionicons name="cloud-upload-outline" size={30} color="#94a3b8" />
+                <Text className="text-[11px] font-bold text-slate-400 mt-1">Upload</Text>
+              </TouchableOpacity>
+            )}
+
+            <View className="flex-row mt-3 gap-2">
+              <TouchableOpacity
+                onPress={handlePickLogo}
+                activeOpacity={0.75}
+                className="bg-brand-50 border border-brand-200 px-3.5 py-2 rounded-xl flex-row items-center"
+              >
+                <Ionicons name="images-outline" size={15} color="#2563eb" />
+                <Text className="text-xs font-bold text-brand-600 ml-1.5">
+                  {logoUri ? 'Change Logo' : 'Choose from Gallery'}
+                </Text>
+              </TouchableOpacity>
+              {logoUri && (
+                <TouchableOpacity
+                  onPress={handleRemoveLogo}
+                  activeOpacity={0.75}
+                  className="bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl flex-row items-center"
+                >
+                  <Ionicons name="trash-outline" size={15} color="#e11d48" />
+                  <Text className="text-xs font-bold text-rose-600 ml-1.5">Remove</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <Text className="text-[11px] text-slate-400 text-center mt-2 px-4">
+              Your logo will appear automatically on all digital receipts, thermal slips, and exported PDF invoices.
+            </Text>
+          </View>
+        </View>
+
         {/* Shop Profile Section */}
         <View className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs mb-4">
           <View className="flex-row items-center mb-3">
