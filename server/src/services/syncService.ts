@@ -15,6 +15,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
   await prisma.$transaction(async (tx) => {
     // 1. Parties (Sanitized & Khata Balance Synced)
     for (const p of changes.parties || []) {
+      // Security: Prevent cross-tenant entity overwrite
+      const existing = await tx.party.findUnique({
+        where: { id: p.id },
+        select: { businessId: true },
+      });
+      if (existing && existing.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant party update rejected. ID: ${p.id}, Target Business: ${businessId}`);
+        continue;
+      }
+
       const partyData = {
         name: p.name,
         phoneNumber: p.phoneNumber || p.phone || null,
@@ -38,6 +48,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
     // 2. Products (Sanitized Inventory & Prices)
     for (const p of changes.products || []) {
+      // Security: Prevent cross-tenant entity overwrite
+      const existing = await tx.product.findUnique({
+        where: { id: p.id },
+        select: { businessId: true },
+      });
+      if (existing && existing.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant product update rejected. ID: ${p.id}, Target Business: ${businessId}`);
+        continue;
+      }
+
       const productData = {
         name: p.name,
         hsnSacCode: p.hsnSacCode || p.hsnCode || 'N/A',
@@ -63,6 +83,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
     // 3. Transactions (Explicitly whitelisted - strips mobile joined fields like partyName)
     for (const txn of changes.transactions || []) {
+      // Security: Prevent cross-tenant entity overwrite
+      const existing = await tx.transaction.findUnique({
+        where: { id: txn.id },
+        select: { businessId: true },
+      });
+      if (existing && existing.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant transaction update rejected. ID: ${txn.id}, Target Business: ${businessId}`);
+        continue;
+      }
+
       const transactionData = {
         businessId,
         transactionType: txn.transactionType || 'SALE',
@@ -98,6 +128,25 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
     // 4. Line Items (Explicitly whitelisted - strips productName & hsnSacCode)
     for (const item of changes.transactionItems || []) {
+      // Security: Ensure parent transaction belongs to this business
+      const parentTxn = await tx.transaction.findUnique({
+        where: { id: item.transactionId },
+        select: { businessId: true },
+      });
+      if (!parentTxn || parentTxn.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] TransactionItem parent transaction missing or cross-tenant. Item ID: ${item.id}`);
+        continue;
+      }
+
+      const existing = await tx.transactionItem.findUnique({
+        where: { id: item.id },
+        select: { transaction: { select: { businessId: true } } },
+      });
+      if (existing && existing.transaction.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant transaction item update rejected. ID: ${item.id}`);
+        continue;
+      }
+
       const itemData = {
         transactionId: item.transactionId,
         productId: item.productId || null,
@@ -122,6 +171,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
     // 5. Price Lists & Sequence Numbers
     for (const pl of changes.priceLists || []) {
+      // Security: Prevent cross-tenant entity overwrite
+      const existing = await tx.priceList.findUnique({
+        where: { id: pl.id },
+        select: { businessId: true },
+      });
+      if (existing && existing.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant price list update rejected. ID: ${pl.id}`);
+        continue;
+      }
+
       const plData = {
         name: pl.name,
         isDefault: Number(pl.isDefault) || 0,
@@ -136,6 +195,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
     }
 
     for (const ple of changes.priceListEntries || []) {
+      // Security: Ensure parent price list belongs to this business
+      const parentPriceList = await tx.priceList.findUnique({
+        where: { id: ple.priceListId },
+        select: { businessId: true },
+      });
+      if (!parentPriceList || parentPriceList.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] PriceListEntry parent price list missing or cross-tenant. ID: ${ple.id}`);
+        continue;
+      }
+
       const pleData = {
         productId: ple.productId,
         priceListId: ple.priceListId,
@@ -150,6 +219,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
     }
 
     for (const series of changes.invoiceSeries || []) {
+      // Security: Prevent cross-tenant entity overwrite
+      const existing = await tx.invoiceSeries.findUnique({
+        where: { id: series.id },
+        select: { businessId: true },
+      });
+      if (existing && existing.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant invoice series update rejected. ID: ${series.id}`);
+        continue;
+      }
+
       const seriesData = {
         prefix: series.prefix || 'INV',
         financialYear: series.financialYear,
@@ -166,6 +245,16 @@ export const processBatchSync = async (businessId: string, changes: any) => {
 
     // 6. Warranty Claims
     for (const claim of changes.warrantyClaims || []) {
+      // Security: Ensure parent item belongs to this business
+      const parentItem = await tx.transactionItem.findUnique({
+        where: { id: claim.originalTransactionItemId },
+        select: { transaction: { select: { businessId: true } } },
+      });
+      if (!parentItem || parentItem.transaction.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] WarrantyClaim parent item missing or cross-tenant. ID: ${claim.id}`);
+        continue;
+      }
+
       const claimData = {
         originalTransactionItemId: claim.originalTransactionItemId,
         claimDate: claim.claimDate ? new Date(claim.claimDate) : new Date(),

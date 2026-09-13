@@ -77,10 +77,20 @@ export const updateBusinessProfile = async (req: AuthRequest, res: Response): Pr
       return;
     }
 
+    // Security Check: Verify that this business exists and belongs to the authenticated user
+    const existing = await prisma.businessProfile.findFirst({
+      where: { id, userId },
+    });
+
+    if (!existing) {
+      res.status(404).json({ error: 'Business profile not found or unauthorized' });
+      return;
+    }
+
     const data = req.body;
 
     const updatedBusiness = await prisma.businessProfile.update({
-      where: { id, userId },
+      where: { id: existing.id },
       data: {
         businessName: data.businessName,
         phone: data.phone,
@@ -107,8 +117,14 @@ export const updateBusinessProfile = async (req: AuthRequest, res: Response): Pr
 // Fetch all businesses for the authenticated user
 export const getUserBusinesses = async (req: AuthRequest, res: Response) => {
   try {
+    const userId = req.user?.userId;
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
     const businesses = await prisma.businessProfile.findMany({
-      where: { userId: req.user!.userId }, // Uses the ID from the JWT token
+      where: { userId }, // Uses the ID from the JWT token
     });
     
     // Returns exactly what the mobile app expects: { businesses: [...] }

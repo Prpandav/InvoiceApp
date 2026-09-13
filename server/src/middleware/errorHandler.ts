@@ -1,5 +1,6 @@
 // server/src/middleware/errorHandler.ts
 import { Request, Response, NextFunction } from 'express';
+import { config } from '../config/env';
 
 export const globalErrorHandler = (
   err: any,
@@ -10,12 +11,18 @@ export const globalErrorHandler = (
   console.error(`[ERROR] ${req.method} ${req.url} >>`, err.message || err);
 
   const statusCode = err.statusCode || err.status || 500;
-  const message = err.message || 'Internal Server Error';
+  const isDev = config.env === 'development';
+
+  // In production, never leak internal database errors, query parameters, or unexpected 500 stack traces
+  let clientMessage = err.message || 'Internal Server Error';
+  if (!isDev && statusCode >= 500) {
+    clientMessage = 'An unexpected internal server error occurred. Please try again later.';
+  }
 
   res.status(statusCode).json({
     status: 'error',
     statusCode,
-    error: message, // CRITICAL FIX: Changed 'message' to 'error' to match all other controllers
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+    error: clientMessage,
+    ...(isDev && { stack: err.stack }),
   });
 };

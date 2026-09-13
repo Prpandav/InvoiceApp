@@ -30,7 +30,9 @@ function getBaseUrl(): string {
 }
 
 const BASE_URL = getBaseUrl();
-console.log(`[API Client Initialized] Backend Target: ${BASE_URL}`);
+if (__DEV__) {
+  console.log(`[API Client Initialized] Backend Target: ${BASE_URL}`);
+}
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -48,29 +50,35 @@ apiClient.interceptors.request.use(
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch (e) {
-      console.warn('Could not read auth token from SecureStore', e);
+      if (__DEV__) console.warn('Could not read auth token from SecureStore', e);
     }
-    console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`);
+    if (__DEV__) {
+      console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`);
+    }
     return config;
   },
   (error) => {
-    console.error('[API Request Error]', error);
+    if (__DEV__) console.error('[API Request Error]', error);
     return Promise.reject(error);
   }
 );
 
 apiClient.interceptors.response.use(
   (response) => {
-    console.log(`[API Response] ${response.status} ${response.config.url}`);
+    if (__DEV__) {
+      console.log(`[API Response] ${response.status} ${response.config.url}`);
+    }
     return response;
   },
   (error) => {
-    const method = error.config?.method?.toUpperCase() || 'HTTP';
-    const url = `${error.config?.baseURL || ''}${error.config?.url || ''}`;
-    const status = error.response?.status;
-    const msg = error.response?.data?.error || error.message;
+    if (__DEV__) {
+      const method = error.config?.method?.toUpperCase() || 'HTTP';
+      const url = `${error.config?.baseURL || ''}${error.config?.url || ''}`;
+      const status = error.response?.status;
+      const msg = error.response?.data?.error || error.message;
 
-    console.warn(`[API Failure] ${method} ${url} -> ${status ? `Status ${status}: ` : ''}${msg}`);
+      console.warn(`[API Failure] ${method} ${url} -> ${status ? `Status ${status}: ` : ''}${msg}`);
+    }
     return Promise.reject(error);
   }
 );
