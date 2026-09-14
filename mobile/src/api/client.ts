@@ -25,7 +25,12 @@ function getBaseUrl(): string {
     }
   }
 
-  // 3. Fallback to computer's local Wi-Fi IP (works over same Wi-Fi and USB)
+  // 3. Warning for release builds if missing
+  if (!__DEV__) {
+    console.warn('[NETWORK WARNING] EXPO_PUBLIC_API_URL is not set in production build. Falling back to localhost.');
+  }
+
+  // 4. Fallback to computer's local Wi-Fi IP (works over same Wi-Fi and USB)
   return 'http://localhost:5000/api/v1';
 }
 

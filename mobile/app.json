@@ -15,7 +15,8 @@
             "adaptiveIcon": {
                 "backgroundColor": "#ffffff"
             },
-            "package": "com.yourcompany.invoiceapp"
+            "package": "com.yourcompany.invoiceapp",
+            "usesCleartextTraffic": true
         }
     }
 }
