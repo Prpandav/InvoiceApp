@@ -23,10 +23,10 @@ app.use(helmet({
 app.disable('x-powered-by');
 
 // 3. CORS Configuration
-const allowedOrigins = config.corsOrigin ? config.corsOrigin.split(',').map((o) => o.trim()) : [];
+const allowedOrigins: string[] = config.corsOrigin ? config.corsOrigin.split(',').map((o: string) => o.trim()) : [];
 
 app.use(cors({
-  origin: (origin, callback) => {
+  origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
     // Allow non-browser requests (e.g. mobile apps React Native/Axios, curl) where origin is undefined
     if (!origin) return callback(null, true);
     if (config.corsOrigin === '*' || allowedOrigins.includes(origin)) {
@@ -46,12 +46,12 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(apiLimiter);
 
 // Log incoming requests
-app.use((req, res, next) => {
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
   logger.info(`${req.method} ${req.url}`);
   next();
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', (req: express.Request, res: express.Response) => {
   res.json({ status: 'OK', message: 'InvoiceApp Backend Live' });
 });
 
