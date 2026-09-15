@@ -23,9 +23,11 @@
       "splash": {
         "backgroundColor": "#ffffff",
         "resizeMode": "contain"
-      },
-      "usesCleartextTraffic": true
+      }
     },
+    "plugins": [
+      "./plugins/withCustomGradleProperties"
+    ],
     "extra": {
       "eas": {
         "projectId": "85385a1c-fc05-4731-9fd3-33dd9ec527d1"

@@ -13,7 +13,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://invoiceapp-backend-fmhf.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://invoiceapp-backend-fmhf.onrender.com/api/v1",
+        "GRADLE_OPTS": "-Djava.net.preferIPv4Stack=true -Djava.net.preferIPv4Addresses=true"
       }
     },
     "production": {
@@ -21,7 +22,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://invoiceapp-backend-fmhf.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://invoiceapp-backend-fmhf.onrender.com/api/v1",
+        "GRADLE_OPTS": "-Djava.net.preferIPv4Stack=true -Djava.net.preferIPv4Addresses=true"
       }
     }
   },
