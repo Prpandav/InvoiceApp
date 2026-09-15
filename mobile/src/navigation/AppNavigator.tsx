@@ -20,7 +20,7 @@ export type RootStackParamList = {
   Main: undefined;
   PartyLedger: { partyId: string };
   ProductDetail: { productId: string };
-  CreateInvoice: undefined;
+  CreateInvoice: { partyId?: string } | undefined;
   InvoiceDetail: { transactionId: string };
   PrintPreview: { transactionId: string };
   BusinessProfile: undefined;
