@@ -16,10 +16,10 @@ web-build/
 *.ipa
 
 # Native Android / iOS local build folders
-android/app/build/
-android/.gradle/
-ios/Pods/
-ios/build/
+android/
+ios/
+**/android/
+**/ios/
 
 # ==========================================
 # TypeScript & Build Output Files
