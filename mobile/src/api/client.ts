@@ -1,5 +1,5 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import Constants from 'expo-constants';
 
 // Function to resolve the backend API URL dynamically across USB (ADB) and Wi-Fi
@@ -50,12 +50,12 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use(
   async (config) => {
     try {
-      const token = await SecureStore.getItemAsync('auth_token');
+      const token = await storage.getItem('auth_token');
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch (e) {
-      if (__DEV__) console.warn('Could not read auth token from SecureStore', e);
+      if (__DEV__) console.warn('Could not read auth token from storage', e);
     }
     if (__DEV__) {
       console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL || ''}${config.url}`);

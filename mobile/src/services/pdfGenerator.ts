@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
+import { Platform } from 'react-native';
 import { BusinessProfile, Transaction, TransactionItem } from '../types/models';
 import { formatRupees } from '../utils/currency';
 import { formatDisplayDate } from '../utils/dates';
@@ -151,8 +152,10 @@ export const printInvoiceDirect = async (data: InvoicePdfData): Promise<void> =>
 // Generate PDF and open system share sheet
 export const shareInvoicePdf = async (data: InvoicePdfData): Promise<void> => {
   const html = await generateInvoiceHtml(data);
-  const { uri } = await Print.printToFileAsync({ html });
   if (await Sharing.isAvailableAsync()) {
+    const { uri } = await Print.printToFileAsync({ html });
     await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
+  } else {
+    await Print.printAsync({ html });
   }
 };

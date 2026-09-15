@@ -5,6 +5,12 @@ import { View, ActivityIndicator, Text } from 'react-native';
 import { initDatabase } from './src/database/sqlite';
 import { AppNavigator } from './src/navigation/AppNavigator';
 import { AuthProvider } from './src/context/AuthContext';
+import { NativeWindStyleSheet } from 'nativewind';
+
+// Ensure NativeWind outputs React Native style objects across both Mobile and Web
+NativeWindStyleSheet.setOutput({
+  default: 'native',
+});
 
 export default function App() {
   const [dbReady, setDbReady] = useState(false);

@@ -25,6 +25,9 @@
         "resizeMode": "contain"
       }
     },
+    "web": {
+      "bundler": "metro"
+    },
     "plugins": [
       "./plugins/withCustomGradleProperties"
     ],

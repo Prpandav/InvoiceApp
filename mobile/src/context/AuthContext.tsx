@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import { User, BusinessProfile } from '../types/models';
 import { apiClient } from '../api/client';
 import { db } from '../database/sqlite';
@@ -54,8 +54,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const checkAuthSession = useCallback(async () => {
         try {
             setLoading(true);
-            const storedUser = await SecureStore.getItemAsync('user_data');
-            const storedToken = await SecureStore.getItemAsync('auth_token');
+            const storedUser = await storage.getItem('user_data');
+            const storedToken = await storage.getItem('auth_token');
 
             if (storedUser && storedToken) {
                 setUser(JSON.parse(storedUser));
@@ -76,8 +76,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, [checkAuthSession]);
 
     const login = async (token: string, userData: User, businessData?: BusinessProfile | null) => {
-        await SecureStore.setItemAsync('auth_token', token);
-        await SecureStore.setItemAsync('user_data', JSON.stringify(userData));
+        await storage.setItem('auth_token', token);
+        await storage.setItem('user_data', JSON.stringify(userData));
         setUser(userData);
 
         if (businessData && businessData.id) {
@@ -148,8 +148,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const logout = async () => {
-        await SecureStore.deleteItemAsync('auth_token');
-        await SecureStore.deleteItemAsync('user_data');
+        await storage.deleteItem('auth_token');
+        await storage.deleteItem('user_data');
         setUser(null);
         setActiveBusiness(null);
     };

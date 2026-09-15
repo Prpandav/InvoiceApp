@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 import { db } from '../database/sqlite';
 import { syncApi } from '../api/syncApi';
 import { apiClient } from '../api/client';
@@ -198,7 +198,7 @@ export const syncEngine = {
     }
 
     // 3. Pull recent server deltas since last successful sync
-    const lastSync = (await SecureStore.getItemAsync(LAST_SYNC_KEY)) || undefined;
+    const lastSync = (await storage.getItem(LAST_SYNC_KEY)) || undefined;
     const pullRes = await syncApi.pullChanges(businessId, lastSync);
 
     if (pullRes.data) {
@@ -253,7 +253,7 @@ export const syncEngine = {
 
     // Save server timestamp for subsequent delta requests
     if (pullRes.serverTimestamp) {
-      await SecureStore.setItemAsync(LAST_SYNC_KEY, pullRes.serverTimestamp);
+      await storage.setItem(LAST_SYNC_KEY, pullRes.serverTimestamp);
     }
 
     return { success: true, syncedCount };
