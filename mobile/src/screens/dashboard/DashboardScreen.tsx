@@ -166,145 +166,156 @@ export const DashboardScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Top App Bar */}
-      <View className="px-5 py-3.5 bg-white border-b border-slate-200/70 flex-row justify-between items-center shadow-xs">
-        <View className="flex-row items-center flex-1 mr-3 min-w-0">
-          {activeBusiness?.logoUri ? (
-            <View className="w-10 h-10 rounded-xl mr-2.5 bg-slate-50 border border-slate-200 overflow-hidden items-center justify-center shrink-0">
-              <Image
-                source={{ uri: activeBusiness.logoUri }}
-                className="w-full h-full"
-                resizeMode="contain"
-              />
-            </View>
-          ) : null}
-          <View className="flex-1 min-w-0">
-            <Text className="text-lg font-black text-slate-900 tracking-tight" numberOfLines={1}>
-              {activeBusiness?.businessName || 'Billing Desk'}
-            </Text>
-            <View className="flex-row items-center mt-0.5">
-              <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 shrink-0" />
-              <Text className="text-xs font-medium text-slate-500" numberOfLines={1}>
-                GST: {activeBusiness?.gstin || 'Unregistered'}
+      <View className="w-full bg-white border-b border-slate-200/70 shadow-xs">
+        <View className="w-full max-w-6xl mx-auto px-4 md:px-6 py-3.5 flex-row justify-between items-center">
+          <View className="flex-row items-center flex-1 mr-3 min-w-0">
+            {activeBusiness?.logoUri ? (
+              <View className="w-10 h-10 rounded-xl mr-2.5 bg-slate-50 border border-slate-200 overflow-hidden items-center justify-center shrink-0">
+                <Image
+                  source={{ uri: activeBusiness.logoUri }}
+                  className="w-full h-full"
+                  resizeMode="contain"
+                />
+              </View>
+            ) : null}
+            <View className="flex-1 min-w-0">
+              <Text className="text-lg font-black text-slate-900 tracking-tight" numberOfLines={1}>
+                {activeBusiness?.businessName || 'Billing Desk'}
               </Text>
+              <View className="flex-row items-center mt-0.5">
+                <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 shrink-0" />
+                <Text className="text-xs font-medium text-slate-500" numberOfLines={1}>
+                  GST: {activeBusiness?.gstin || 'Unregistered'}
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        <View className="flex-row items-center space-x-2">
-          <SyncBadge status={syncStatus} pendingCount={pendingCount} onPress={triggerSync} />
-          <TouchableOpacity
-            onPress={() => navigation.navigate('BusinessProfile')}
-            activeOpacity={0.7}
-            className="p-2.5 bg-slate-100 active:bg-slate-200 rounded-xl ml-2"
-          >
-            <Ionicons name="settings-outline" size={19} color="#334155" />
-          </TouchableOpacity>
+          <View className="flex-row items-center space-x-2">
+            <SyncBadge status={syncStatus} pendingCount={pendingCount} onPress={triggerSync} />
+            <TouchableOpacity
+              onPress={() => navigation.navigate('BusinessProfile')}
+              activeOpacity={0.7}
+              className="p-2.5 bg-slate-100 active:bg-slate-200 rounded-xl ml-2"
+            >
+              <Ionicons name="settings-outline" size={19} color="#334155" />
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       <View className="flex-1 bg-surface-canvas">
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 40, alignItems: 'center' }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
         >
-        {/* Deep Slate Hero Card: Inflow & Cash Drawer */}
-        <View className="bg-slate-900 rounded-3xl p-5 shadow-xl shadow-slate-900/30 mb-4 border border-slate-800">
-          <View className="flex-row justify-between items-center mb-2">
-            <View className="flex-row items-center">
-              <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
-              <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest">
-                Today's Collections
+          <View className="w-full max-w-6xl mx-auto">
+        {/* Responsive FinTech Overview Grid */}
+        <View className="flex-col lg:flex-row lg:space-x-4 mb-4">
+          {/* Deep Slate Hero Card: Inflow & Cash Drawer */}
+          <View className="lg:w-5/12 bg-slate-900 rounded-3xl p-5 md:p-6 shadow-xl shadow-slate-900/30 mb-4 lg:mb-0 border border-slate-800 justify-between">
+            <View>
+              <View className="flex-row justify-between items-center mb-2">
+                <View className="flex-row items-center">
+                  <View className="w-2 h-2 rounded-full bg-emerald-400 mr-2" />
+                  <Text className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                    Today's Collections
+                  </Text>
+                </View>
+                <View className="bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700/60">
+                  <Text className="text-[11px] font-bold text-slate-300">
+                    {todayBillsCount} {todayBillsCount === 1 ? 'Bill' : 'Bills'}
+                  </Text>
+                </View>
+              </View>
+
+              <Text
+                className="text-3xl font-black text-white tracking-tight mt-1"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {formatRupees(todayCollections)}
               </Text>
             </View>
-            <View className="bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700/60">
-              <Text className="text-[11px] font-bold text-slate-300">
-                {todayBillsCount} {todayBillsCount === 1 ? 'Bill' : 'Bills'}
-              </Text>
+
+            {/* Cash & UPI Inflow Pills */}
+            <View className="mt-4 pt-3 border-t border-slate-800/90 flex-row justify-between">
+              <View className="flex-1 mr-1.5 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
+                <View className="w-7 h-7 rounded-lg bg-emerald-500/20 items-center justify-center mr-2 shrink-0">
+                  <Ionicons name="cash-outline" size={15} color="#34d399" />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>Cash In</Text>
+                  <Text className="text-xs font-bold text-emerald-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayCash)}</Text>
+                </View>
+              </View>
+
+              <View className="flex-1 ml-1.5 bg-slate-800/70 p-2.5 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
+                <View className="w-7 h-7 rounded-lg bg-blue-500/20 items-center justify-center mr-2 shrink-0">
+                  <Ionicons name="qr-code-outline" size={15} color="#60a5fa" />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>UPI / QR</Text>
+                  <Text className="text-xs font-bold text-blue-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayUpi)}</Text>
+                </View>
+              </View>
             </View>
           </View>
 
-          <Text
-            className="text-3xl font-black text-white tracking-tight mt-1"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            {formatRupees(todayCollections)}
-          </Text>
+          {/* Right Section: Actions & Metrics */}
+          <View className="lg:w-7/12 flex-col justify-between">
+            {/* Primary Action Dock */}
+            <View className="flex-row justify-between mb-4">
+              <TouchableOpacity
+                onPress={() => navigation.navigate('CreateInvoice')}
+                activeOpacity={0.85}
+                className="flex-1 mr-1.5 bg-brand-600 active:bg-brand-700 hover:bg-brand-700 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20 transition-colors"
+              >
+                <Ionicons name="receipt" size={18} color="#FFFFFF" className="shrink-0" />
+                <Text className="text-white font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
+                  + NEW BILL
+                </Text>
+              </TouchableOpacity>
 
-          {/* Cash & UPI Inflow Pills */}
-          <View className="mt-4 pt-3 border-t border-slate-800/90 flex-row justify-between">
-            <View className="flex-1 mr-1.5 bg-slate-800/70 p-2 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
-              <View className="w-7 h-7 rounded-lg bg-emerald-500/20 items-center justify-center mr-2 shrink-0">
-                <Ionicons name="cash-outline" size={15} color="#34d399" />
-              </View>
-              <View className="flex-1 min-w-0">
-                <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>Cash In</Text>
-                <Text className="text-xs font-bold text-emerald-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayCash)}</Text>
-              </View>
+              <TouchableOpacity
+                onPress={() => setZReportVisible(true)}
+                activeOpacity={0.85}
+                className="flex-1 ml-1.5 bg-white active:bg-slate-50 hover:bg-slate-50 border border-slate-200/90 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-xs transition-colors"
+              >
+                <Ionicons name="analytics-outline" size={18} color="#0F172A" className="shrink-0" />
+                <Text className="text-slate-900 font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
+                  DAY SUMMARY
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            <View className="flex-1 ml-1.5 bg-slate-800/70 p-2 rounded-xl border border-slate-700/40 flex-row items-center min-w-0">
-              <View className="w-7 h-7 rounded-lg bg-blue-500/20 items-center justify-center mr-2 shrink-0">
-                <Ionicons name="qr-code-outline" size={15} color="#60a5fa" />
-              </View>
-              <View className="flex-1 min-w-0">
-                <Text className="text-[10px] font-semibold text-slate-400 uppercase" numberOfLines={1}>UPI / QR</Text>
-                <Text className="text-xs font-bold text-blue-400" numberOfLines={1} adjustsFontSizeToFit>{formatRupees(todayUpi)}</Text>
-              </View>
+            {/* Metric Cards Grid */}
+            <View className="flex-row justify-between">
+              <MetricCard
+                title="Total Billed"
+                value={formatRupees(todaySales)}
+                subtitle={`${todayBillsCount} total orders today`}
+                icon="cart-outline"
+                iconColor="#2563EB"
+                iconBg="bg-blue-50"
+                className="flex-1 mr-2"
+              />
+
+              <MetricCard
+                title="To Receive"
+                value={formatRupees(totalReceivables)}
+                subtitle="Customer Khata Udhar"
+                icon="alert-circle-outline"
+                iconColor="#E11D48"
+                iconBg="bg-rose-50"
+                className="flex-1 ml-2"
+                onPress={() => navigation.navigate('Parties')}
+              />
             </View>
           </View>
-        </View>
-
-        {/* Primary Action Dock */}
-        <View className="flex-row justify-between mb-4">
-          <TouchableOpacity
-            onPress={() => navigation.navigate('CreateInvoice')}
-            activeOpacity={0.85}
-            className="flex-1 mr-1.5 bg-brand-600 active:bg-brand-700 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20"
-          >
-            <Ionicons name="receipt" size={18} color="#FFFFFF" className="shrink-0" />
-            <Text className="text-white font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
-              + NEW BILL
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setZReportVisible(true)}
-            activeOpacity={0.85}
-            className="flex-1 ml-1.5 bg-white active:bg-slate-50 border border-slate-200/90 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-xs"
-          >
-            <Ionicons name="analytics-outline" size={18} color="#0F172A" className="shrink-0" />
-            <Text className="text-slate-900 font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
-              DAY SUMMARY
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Metric Cards Grid */}
-        <View className="flex-row justify-between mb-4">
-          <MetricCard
-            title="Total Billed"
-            value={formatRupees(todaySales)}
-            subtitle={`${todayBillsCount} total orders today`}
-            icon="cart-outline"
-            iconColor="#2563EB"
-            iconBg="bg-blue-50"
-            className="flex-1 mr-2"
-          />
-
-          <MetricCard
-            title="To Receive"
-            value={formatRupees(totalReceivables)}
-            subtitle="Customer Khata Udhar"
-            icon="alert-circle-outline"
-            iconColor="#E11D48"
-            iconBg="bg-rose-50"
-            className="flex-1 ml-2"
-            onPress={() => navigation.navigate('Parties')}
-          />
         </View>
 
         {/* Low Stock Banner Ticker */}
@@ -427,7 +438,8 @@ export const DashboardScreen = ({ navigation }: any) => {
             );
           })
         )}
-      </ScrollView>
+          </View>
+        </ScrollView>
       </View>
 
       {/* Expense Modal */}

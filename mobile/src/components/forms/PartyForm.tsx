@@ -68,46 +68,50 @@ export const PartyForm: React.FC<PartyFormProps> = ({ onClose, onSuccess, defaul
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-surface-canvas mt-10 rounded-t-3xl overflow-hidden shadow-lg"
-    >
-      <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200">
-        <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
-          {type === 'SUPPLIER' ? 'Add New Supplier' : 'Add New Customer'}
-        </Text>
-        <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
-      </View>
-      <ScrollView
-        contentContainerStyle={{ padding: 20 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+    <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-6">
+      <View
+        className="w-full md:max-w-lg bg-surface-canvas rounded-t-3xl md:rounded-3xl overflow-hidden shadow-2xl flex-col"
+        style={{ height: '85%', maxHeight: 720 }}
       >
-        {/* Type Selector */}
-        <View className="flex-row mb-5 gap-2">
-          {['CUSTOMER', 'SUPPLIER'].map((t) => (
-            <View key={t} className="flex-1 min-w-0">
-              <Button
-                title={t}
-                variant={type === t ? 'primary' : 'secondary'}
-                onPress={() => setType(t as PartyType)}
-                size="sm"
-              />
-            </View>
-          ))}
+        <View className="flex-row justify-between items-center p-5 bg-white border-b border-slate-200" style={{ flexShrink: 0 }}>
+          <Text className="text-lg font-bold text-ink-primary flex-1 min-w-0 mr-2" numberOfLines={1}>
+            {type === 'SUPPLIER' ? 'Add New Supplier' : 'Add New Customer'}
+          </Text>
+          <Button title="Close" variant="secondary" onPress={onClose} size="sm" />
         </View>
+        <ScrollView
+          className="flex-1"
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 20 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Type Selector */}
+          <View className="flex-row mb-5 gap-2">
+            {['CUSTOMER', 'SUPPLIER'].map((t) => (
+              <View key={t} className="flex-1 min-w-0">
+                <Button
+                  title={t}
+                  variant={type === t ? 'primary' : 'secondary'}
+                  onPress={() => setType(t as PartyType)}
+                  size="sm"
+                />
+              </View>
+            ))}
+          </View>
 
-        <Input label="Party Name *" placeholder="e.g. Rahul Sharma" value={name} onChangeText={setName} />
-        <Input label="Phone Number" placeholder="e.g. 9876543210" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-        <Input label="GSTIN (Optional)" placeholder="24AAAAA..." value={gstin} onChangeText={handleGstinChange} autoCapitalize="characters" />
-        <Input label="State Code" placeholder="24" value={stateCode} onChangeText={setStateCode} keyboardType="number-pad" />
-        <Input label="Opening Balance (₹)" placeholder="0.00" value={openingBalance} onChangeText={setOpeningBalance} keyboardType="numeric" />
-        <Input label="Address" placeholder="Full address" value={address} onChangeText={setAddress} multiline />
+          <Input label="Party Name *" placeholder="e.g. Rahul Sharma" value={name} onChangeText={setName} />
+          <Input label="Phone Number" placeholder="e.g. 9876543210" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <Input label="GSTIN (Optional)" placeholder="24AAAAA..." value={gstin} onChangeText={handleGstinChange} autoCapitalize="characters" />
+          <Input label="State Code" placeholder="24" value={stateCode} onChangeText={setStateCode} keyboardType="number-pad" />
+          <Input label="Opening Balance (₹)" placeholder="0.00" value={openingBalance} onChangeText={setOpeningBalance} keyboardType="numeric" />
+          <Input label="Address" placeholder="Full address" value={address} onChangeText={setAddress} multiline />
 
-        <View className="mt-4 pb-10">
-          <Button title="Save Party" onPress={handleSave} />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          <View className="mt-4 pb-10">
+            <Button title="Save Party" onPress={handleSave} />
+          </View>
+        </ScrollView>
+      </View>
+    </View>
   );
 };

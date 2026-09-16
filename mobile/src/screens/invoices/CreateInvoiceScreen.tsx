@@ -325,23 +325,29 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right', 'bottom']}>
       {/* Top Header */}
-      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
-        <TouchableOpacity
-          onPress={handleBackPress}
-          activeOpacity={0.7}
-          className="p-1.5 bg-slate-100 rounded-xl"
-        >
-          <Ionicons name="close" size={20} color="#0f172a" />
-        </TouchableOpacity>
-        <Text className="text-base font-black text-slate-900 tracking-tight">New Tax Invoice</Text>
-        <View className="w-8" />
+      <View className="w-full bg-white border-b border-slate-200/70 shadow-xs">
+        <View className="w-full max-w-6xl mx-auto px-4 md:px-6 py-3.5 flex-row items-center justify-between">
+          <TouchableOpacity
+            onPress={handleBackPress}
+            activeOpacity={0.7}
+            className="p-1.5 bg-slate-100 active:bg-slate-200 rounded-xl"
+          >
+            <Ionicons name="close" size={20} color="#0f172a" />
+          </TouchableOpacity>
+          <Text className="text-base font-black text-slate-900 tracking-tight">New Tax Invoice</Text>
+          <View className="w-8" />
+        </View>
       </View>
 
-      <View className="flex-1 bg-surface-canvas">
+      <View className="flex-1 bg-surface-canvas items-center">
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 110 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 110, width: '100%', alignItems: 'center' }}
           keyboardShouldPersistTaps="handled"
         >
+          <View className="w-full max-w-6xl mx-auto">
+            <View className="flex-col lg:flex-row lg:space-x-6 items-start">
+              {/* Left Column: Customer & Items */}
+              <View className="w-full lg:flex-1">
         {/* Customer Selector Card */}
         <TouchableOpacity
           onPress={() => {
@@ -491,45 +497,62 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
           ))
         )}
 
-        {/* Payment and Financial Breakdown */}
-        {draftItems.length > 0 && (
-          <View className="mt-2">
-            <PaymentSelector selectedMode={paymentMode} onSelectMode={handleSelectPaymentMode} />
+              </View>
 
-            {/* Partial / Down-Payment Input */}
-            <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-4 shadow-xs">
-              <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-                Amount Received (₹)
-              </Text>
-              <TextInput
-                value={paidInput}
-                onChangeText={setPaidInput}
-                keyboardType="numeric"
-                placeholder="0.00"
-                className="border border-slate-200 rounded-xl p-3 text-lg font-black text-slate-900 bg-slate-50"
-              />
-              <Text className="text-[11px] text-slate-400 mt-1.5">
-                {paymentMode === 'CREDIT'
-                  ? 'Default for Udhar is ₹0.00 (Customer pays later). Enter any downpayment received.'
-                  : `Default is full payment (${formatRupees(totals.grand)}). Enter 0 for full Udhar/Credit.`}
-              </Text>
+              {/* Right Column: Payment & Totals */}
+              <View className="w-full lg:w-96 mt-4 lg:mt-0">
+                {/* Payment and Financial Breakdown */}
+                {draftItems.length > 0 && (
+                  <View className="w-full">
+                    <PaymentSelector selectedMode={paymentMode} onSelectMode={handleSelectPaymentMode} />
+
+                    {/* Partial / Down-Payment Input */}
+                    <View className="bg-white p-4 rounded-2xl border border-slate-200/80 mb-4 shadow-xs">
+                      <Text className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                        Amount Received (₹)
+                      </Text>
+                      <TextInput
+                        value={paidInput}
+                        onChangeText={setPaidInput}
+                        keyboardType="numeric"
+                        placeholder="0.00"
+                        className="border border-slate-200 rounded-xl p-3 text-lg font-black text-slate-900 bg-slate-50"
+                      />
+                      <Text className="text-[11px] text-slate-400 mt-1.5">
+                        {paymentMode === 'CREDIT'
+                          ? 'Default for Udhar is ₹0.00 (Customer pays later). Enter any downpayment received.'
+                          : `Default is full payment (${formatRupees(totals.grand)}). Enter 0 for full Udhar/Credit.`}
+                      </Text>
+                    </View>
+
+                    <TaxSummaryCard
+                      subtotalPaise={totals.subtotal}
+                      cgstPaise={totals.cgst}
+                      sgstPaise={totals.sgst}
+                      igstPaise={totals.igst}
+                      discountPaise={0}
+                      grandTotalPaise={totals.grand}
+                    />
+
+                    {/* Desktop Dedicated Save & Print Button */}
+                    <View className="hidden lg:flex mt-4">
+                      <Button
+                        title="Save & Print Bill"
+                        size="lg"
+                        onPress={handleSaveInvoice}
+                        icon={<Ionicons name="checkmark-circle" size={18} color="#fff" />}
+                      />
+                    </View>
+                  </View>
+                )}
+              </View>
             </View>
-
-            <TaxSummaryCard
-              subtotalPaise={totals.subtotal}
-              cgstPaise={totals.cgst}
-              sgstPaise={totals.sgst}
-              igstPaise={totals.igst}
-              discountPaise={0}
-              grandTotalPaise={totals.grand}
-            />
           </View>
-        )}
-      </ScrollView>
+        </ScrollView>
 
-      {/* Floating Bottom Cart Dock */}
+      {/* Floating Bottom Cart Dock (Mobile only) */}
       {draftItems.length > 0 && (
-        <View className="absolute bottom-0 left-0 right-0 p-3.5 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row items-center justify-between">
+        <View className="absolute bottom-0 left-0 right-0 p-3.5 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row items-center justify-between lg:hidden">
           <View className="shrink-0 mr-3">
             <Text className="text-[10px] font-bold text-slate-400 uppercase" numberOfLines={1}>
               {draftItems.reduce((acc, it) => acc + it.quantity, 0)} Units • Total
@@ -557,9 +580,12 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
 
       {/* Select Customer Modal with Search & Add Customer Shortcut */}
       <Modal visible={partyModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/60">
-          <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
-            <View className="flex-row justify-between items-center mb-3">
+        <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
+          <View
+            className="bg-white p-5 rounded-t-3xl md:rounded-3xl w-full md:max-w-lg shadow-2xl overflow-hidden flex-col"
+            style={{ height: '85%', maxHeight: 680 }}
+          >
+            <View className="flex-row justify-between items-center mb-3 shrink-0">
               <Text className="text-lg font-black text-slate-900 tracking-tight">Select Customer *</Text>
               <View className="flex-row items-center">
                 <TouchableOpacity
@@ -580,7 +606,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
             </View>
 
             {/* Search Customer Input */}
-            <View className="flex-row items-center bg-slate-100 rounded-xl px-3 h-11 mb-3 border border-slate-200/80">
+            <View className="flex-row items-center bg-slate-100 rounded-xl px-3 h-11 mb-3 border border-slate-200/80 shrink-0">
               <Ionicons name="search" size={16} color="#64748B" />
               <TextInput
                 value={partySearch}
@@ -592,6 +618,8 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
             </View>
 
             <FlatList
+              className="flex-1"
+              style={{ flex: 1 }}
               data={filteredParties}
               keyExtractor={(p) => p.id}
               showsVerticalScrollIndicator={false}
@@ -640,9 +668,12 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
 
       {/* Select Product Modal with Search */}
       <Modal visible={productModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/60">
-          <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
-            <View className="flex-row justify-between items-center mb-3">
+        <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
+          <View
+            className="bg-white p-5 rounded-t-3xl md:rounded-3xl w-full md:max-w-xl shadow-2xl overflow-hidden flex-col"
+            style={{ height: '85%', maxHeight: 680 }}
+          >
+            <View className="flex-row justify-between items-center mb-3 shrink-0">
               <Text className="text-lg font-black text-slate-900 tracking-tight">Choose Product</Text>
               <TouchableOpacity onPress={() => setProductModalVisible(false)} className="p-1">
                 <Ionicons name="close-circle" size={24} color="#94a3b8" />
@@ -650,7 +681,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
             </View>
 
             {/* Search Product Input */}
-            <View className="flex-row items-center bg-slate-100 rounded-xl px-3 h-11 mb-3 border border-slate-200/80">
+            <View className="flex-row items-center bg-slate-100 rounded-xl px-3 h-11 mb-3 border border-slate-200/80 shrink-0">
               <Ionicons name="search" size={16} color="#64748B" />
               <TextInput
                 value={productSearch}
@@ -662,6 +693,8 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
             </View>
 
             <FlatList
+              className="flex-1"
+              style={{ flex: 1 }}
               data={filteredProducts}
               keyExtractor={(p) => p.id}
               showsVerticalScrollIndicator={false}

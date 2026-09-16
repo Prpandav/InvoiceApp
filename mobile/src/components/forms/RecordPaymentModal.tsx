@@ -66,11 +66,14 @@ export const RecordPaymentModal: React.FC<Props> = ({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 justify-end bg-black/60"
+      className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-6"
     >
-      <View className="bg-white p-5 rounded-t-3xl max-h-[85%] shadow-2xl">
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View className="flex-row justify-between items-center mb-4">
+      <View
+        className="bg-white p-5 md:p-6 rounded-t-3xl md:rounded-3xl w-full md:max-w-md shadow-2xl overflow-hidden flex-col"
+        style={{ height: '80%', maxHeight: 540 }}
+      >
+        <ScrollView className="flex-1" style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View className="flex-row justify-between items-center mb-4" style={{ flexShrink: 0 }}>
           <View className="flex-1 min-w-0 mr-2">
             <Text className="text-lg font-bold text-ink-primary" numberOfLines={1}>Receive Payment</Text>
             <Text className="text-xs text-ink-secondary" numberOfLines={1}>{partyName}</Text>

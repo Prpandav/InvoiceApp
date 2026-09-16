@@ -16,12 +16,16 @@ export const generateInvoiceHtml = async ({ business, transaction, items }: Invo
   let logoImgHtml = '';
   if (business.logoUri) {
     try {
-      const base64Data = await FileSystem.readAsStringAsync(business.logoUri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      const ext = business.logoUri.split('.').pop()?.toLowerCase() || 'png';
-      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
-      logoImgHtml = `<img src="data:${mime};base64,${base64Data}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
+      if (Platform.OS === 'web') {
+        logoImgHtml = `<img src="${business.logoUri}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
+      } else {
+        const base64Data = await FileSystem.readAsStringAsync(business.logoUri, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        const ext = business.logoUri.split('.').pop()?.toLowerCase() || 'png';
+        const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+        logoImgHtml = `<img src="data:${mime};base64,${base64Data}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
+      }
     } catch (e) {
       logoImgHtml = `<img src="${business.logoUri}" style="max-height: 70px; max-width: 120px; object-fit: contain; margin-right: 16px; border-radius: 6px;" />`;
     }
@@ -49,12 +53,32 @@ export const generateInvoiceHtml = async ({ business, transaction, items }: Invo
     <html>
     <head>
       <meta charset="utf-8" />
+      <title>Invoice - ${transaction.invoiceNumber || 'DRAFT'}</title>
       <style>
-        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 24px; color: #0f172a; font-size: 13px; }
+        @page {
+          size: A4 portrait;
+          margin: 12mm 15mm;
+        }
+        @media print {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+          padding: 24px;
+          color: #0f172a;
+          font-size: 13px;
+          line-height: 1.4;
+          background-color: #ffffff;
+        }
         .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 12px; }
         .title { font-size: 22px; font-weight: bold; color: #1e3a8a; }
         .meta-section { display: flex; justify-content: space-between; margin-top: 16px; }
-        .box { width: 48%; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; }
+        .box { width: 48%; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; box-sizing: border-box; }
         table { width: 100%; border-collapse: collapse; margin-top: 16px; }
         th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 11px; }
         td { border: 1px solid #e2e8f0; padding: 8px; font-size: 12px; }
@@ -76,7 +100,7 @@ export const generateInvoiceHtml = async ({ business, transaction, items }: Invo
           </div>
         </div>
         <div style="text-align: right;">
-          <h2 style="margin: 0; color: #2563eb;">TAX INVOICE</h2>
+          <h2 style="margin: 0; color: #2563eb; font-size: 20px;">TAX INVOICE</h2>
           <div><strong>Invoice #:</strong> ${transaction.invoiceNumber || 'DRAFT'}</div>
           <div><strong>Date:</strong> ${formatDisplayDate(transaction.date)}</div>
           <div><strong>Place of Supply:</strong> State ${transaction.placeOfSupplyStateCode || business.stateCode}</div>
@@ -143,19 +167,146 @@ export const generateInvoiceHtml = async ({ business, transaction, items }: Invo
   `;
 };
 
+// Web Print Helper: Prints HTML in an isolated iframe so the web app UI is never printed
+export const printHtmlOnWeb = (html: string): void => {
+  if (typeof document === 'undefined') return;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.style.visibility = 'hidden';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document || iframe.contentDocument;
+  if (!doc) {
+    // Fallback popup if iframe document is blocked
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+      }, 300);
+    }
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  setTimeout(() => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } catch (e) {
+      console.error('Print iframe error:', e);
+    } finally {
+      setTimeout(() => {
+        try {
+          document.body.removeChild(iframe);
+        } catch (e) {}
+      }, 1500);
+    }
+  }, 350);
+};
+
 // Print directly using system print dialog
 export const printInvoiceDirect = async (data: InvoicePdfData): Promise<void> => {
   const html = await generateInvoiceHtml(data);
+  if (Platform.OS === 'web') {
+    printHtmlOnWeb(html);
+    return;
+  }
   await Print.printAsync({ html });
 };
 
 // Generate PDF and open system share sheet
 export const shareInvoicePdf = async (data: InvoicePdfData): Promise<void> => {
   const html = await generateInvoiceHtml(data);
+  if (Platform.OS === 'web') {
+    printHtmlOnWeb(html);
+    return;
+  }
   if (await Sharing.isAvailableAsync()) {
     const { uri } = await Print.printToFileAsync({ html });
     await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
   } else {
     await Print.printAsync({ html });
   }
+};
+
+// Formats text for WhatsApp bill sharing
+export const formatInvoiceWhatsAppText = ({
+  business,
+  transaction,
+  items,
+}: InvoicePdfData): string => {
+  const pendingPaise = Math.max(0, transaction.grandTotal - transaction.paidAmount);
+  const itemsText = items
+    .map(
+      (it, idx) =>
+        `${idx + 1}. *${it.productName}*\n   ${it.quantity} x ${formatRupees(it.unitPrice)} = ${formatRupees(it.total)}`
+    )
+    .join('\n');
+
+  return `🧾 *TAX INVOICE - ${business.businessName.toUpperCase()}*
+Invoice #: *${transaction.invoiceNumber || 'N/A'}*
+Date: ${formatDisplayDate(transaction.date)}
+Customer: *${transaction.partyName || 'Valued Customer'}*
+${business.gstin ? `GSTIN: ${business.gstin}\n` : ''}--------------------------------
+${itemsText}
+--------------------------------
+Subtotal: ${formatRupees(transaction.subtotal)}
+${transaction.discountAmount > 0 ? `Discount: -${formatRupees(transaction.discountAmount)}\n` : ''}${transaction.cgstAmount > 0 ? `CGST: ${formatRupees(transaction.cgstAmount)}\n` : ''}${transaction.sgstAmount > 0 ? `SGST: ${formatRupees(transaction.sgstAmount)}\n` : ''}${transaction.igstAmount > 0 ? `IGST: ${formatRupees(transaction.igstAmount)}\n` : ''}*Grand Total: ${formatRupees(transaction.grandTotal)}*
+Paid Amount: ${formatRupees(transaction.paidAmount)}
+${pendingPaise > 0 ? `*Balance Due: ${formatRupees(pendingPaise)}*` : 'Payment Status: ✅ Settled / Paid'}
+${business.upiId ? `\n💳 Pay via UPI: ${business.upiId}` : ''}
+${business.invoiceFooterNote ? `\n_${business.invoiceFooterNote}_` : '\nThank you for your business!'}`;
+};
+
+// 58mm Thermal Receipt print for Web
+export const printThermalReceiptOnWeb = (receiptText: string): void => {
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <title>Thermal Receipt</title>
+      <style>
+        @page {
+          size: 58mm auto;
+          margin: 2mm;
+        }
+        @media print {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+        body {
+          font-family: 'Courier New', Courier, monospace;
+          font-size: 12px;
+          line-height: 1.35;
+          color: #000;
+          white-space: pre-wrap;
+          word-break: break-word;
+          margin: 2px;
+          background: #fff;
+        }
+      </style>
+    </head>
+    <body>${receiptText.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</body>
+    </html>
+  `;
+  printHtmlOnWeb(html);
 };

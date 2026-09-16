@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -37,19 +37,39 @@ export const TabNavigator = () => {
         headerShown: false,
         tabBarActiveTintColor: '#2563eb',
         tabBarInactiveTintColor: '#64748b',
-        tabBarStyle: {
-          backgroundColor: '#ffffff',
-          borderTopColor: '#f1f5f9',
-          borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
-          elevation: 4,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 4,
-        },
+        tabBarStyle: Platform.OS === 'web'
+          ? {
+              backgroundColor: '#ffffff',
+              borderTopColor: '#e2e8f0',
+              borderWidth: 1,
+              borderColor: '#e2e8f0',
+              height: 64,
+              paddingBottom: 8,
+              paddingTop: 6,
+              maxWidth: 680,
+              width: '94%',
+              marginHorizontal: 'auto',
+              borderRadius: 20,
+              marginBottom: 14,
+              elevation: 4,
+              shadowColor: '#0f172a',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.08,
+              shadowRadius: 12,
+            } as any
+          : {
+              backgroundColor: '#ffffff',
+              borderTopColor: '#f1f5f9',
+              borderTopWidth: 1,
+              height: 64,
+              paddingBottom: 8,
+              paddingTop: 6,
+              elevation: 4,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: -2 },
+              shadowOpacity: 0.04,
+              shadowRadius: 4,
+            },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '700',

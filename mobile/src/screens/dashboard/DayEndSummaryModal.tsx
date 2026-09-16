@@ -226,10 +226,13 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View className="flex-1 justify-end bg-black/60">
-        <View className="bg-slate-50 rounded-t-3xl max-h-[90%] p-5 shadow-2xl">
+      <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-6">
+        <View
+          className="bg-slate-50 rounded-t-3xl md:rounded-3xl w-full md:max-w-xl p-5 md:p-6 shadow-2xl overflow-hidden flex-col"
+          style={{ height: '85%', maxHeight: 720 }}
+        >
           {/* Header */}
-          <View className="flex-row justify-between items-center pb-3 border-b border-slate-200">
+          <View className="flex-row justify-between items-center pb-3 border-b border-slate-200" style={{ flexShrink: 0 }}>
             <View className="flex-1 min-w-0 mr-2">
               <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>
                 Day-End Z-Report
@@ -243,7 +246,12 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 14 }}>
+          <ScrollView
+            className="flex-1"
+            style={{ flex: 1 }}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingVertical: 14 }}
+          >
             {/* Net Cash In Drawer Hero Card */}
             <View className="bg-slate-900 rounded-2xl p-5 shadow-lg mb-4 border border-slate-800">
               <View className="flex-row items-center justify-between mb-1">

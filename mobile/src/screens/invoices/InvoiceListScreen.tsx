@@ -128,99 +128,104 @@ export const InvoiceListScreen = ({ navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right']}>
       {/* Top Header */}
-      <View className="px-5 py-3.5 border-b border-slate-200/70 bg-white flex-row justify-between items-center shadow-xs">
-        <View className="flex-1 min-w-0 mr-2">
-          <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>Transactions</Text>
-          <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
-            {salesCount} Sales • {expenseCount} Expenses
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('CreateInvoice')}
-          activeOpacity={0.85}
-          className="bg-brand-600 active:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm shrink-0"
-        >
-          <Ionicons name="add" size={17} color="#fff" />
-          <Text className="text-white font-bold text-xs ml-1 tracking-wide">NEW BILL</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View className="flex-1 bg-surface-canvas">
-
-      {/* Segmented Filter Pills */}
-      <View className="flex-row bg-slate-200/60 p-1 mx-4 mt-3 rounded-2xl">
-        {(['ALL', 'SALE', 'EXPENSE'] as FilterType[]).map((tab) => {
-          const isSelected = activeTab === tab;
-          const label =
-            tab === 'ALL'
-              ? `All (${allTransactions.length})`
-              : tab === 'SALE'
-              ? `Sales (${salesCount})`
-              : `Expenses (${expenseCount})`;
-
-          return (
-            <TouchableOpacity
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              activeOpacity={0.8}
-              className={`flex-1 py-2 px-1 rounded-xl items-center justify-center min-w-0 ${
-                isSelected ? 'bg-white shadow-xs' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  isSelected ? 'text-slate-900' : 'text-slate-500'
-                }`}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-              >
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Search Input */}
-      <View className="px-4 py-2.5">
-        <View className="flex-row items-center bg-white border border-slate-200/80 rounded-xl px-3 h-11 shadow-xs">
-          <Ionicons name="search" size={16} color="#94A3B8" />
-          <TextInput
-            placeholder="Search bills, customer, category..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            className="flex-1 ml-2 text-sm text-slate-900 font-medium"
-            placeholderTextColor="#94A3B8"
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={16} color="#94A3B8" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
-
-      {/* Transaction List */}
-      <FlatList
-        data={filteredList}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
-        ListEmptyComponent={
-          <View className="p-12 items-center bg-white rounded-3xl mx-4 mt-4 border border-dashed border-slate-200">
-            <View className="w-12 h-12 rounded-2xl bg-blue-50 items-center justify-center mb-2">
-              <Ionicons name="receipt-outline" size={24} color="#2563eb" />
-            </View>
-            <Text className="text-sm font-bold text-slate-800">No Transactions Found</Text>
-            <Text className="text-xs text-slate-400 text-center mt-1">
-              Try changing the search query or tab filter.
+      <View className="w-full bg-white border-b border-slate-200/70 shadow-xs">
+        <View className="w-full max-w-6xl mx-auto px-4 md:px-6 py-3.5 flex-row justify-between items-center">
+          <View className="flex-1 min-w-0 mr-2">
+            <Text className="text-xl font-black text-slate-900 tracking-tight" numberOfLines={1}>Transactions</Text>
+            <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
+              {salesCount} Sales • {expenseCount} Expenses
             </Text>
           </View>
-        }
-      />
+
+          <TouchableOpacity
+            onPress={() => navigation.navigate('CreateInvoice')}
+            activeOpacity={0.85}
+            className="bg-brand-600 active:bg-brand-700 hover:bg-brand-700 px-3.5 py-2.5 rounded-xl flex-row items-center shadow-sm shrink-0 transition-colors"
+          >
+            <Ionicons name="add" size={17} color="#fff" />
+            <Text className="text-white font-bold text-xs ml-1 tracking-wide">NEW BILL</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View className="flex-1 bg-surface-canvas items-center">
+        <View className="w-full max-w-6xl flex-1">
+          {/* Segmented Filter Pills & Search in Responsive Toolbar */}
+          <View className="flex-col md:flex-row md:items-center md:justify-between px-4 mt-3 mb-1">
+            <View className="flex-row bg-slate-200/60 p-1 rounded-2xl mb-2 md:mb-0 md:w-80">
+              {(['ALL', 'SALE', 'EXPENSE'] as FilterType[]).map((tab) => {
+                const isSelected = activeTab === tab;
+                const label =
+                  tab === 'ALL'
+                    ? `All (${allTransactions.length})`
+                    : tab === 'SALE'
+                    ? `Sales (${salesCount})`
+                    : `Expenses (${expenseCount})`;
+
+                return (
+                  <TouchableOpacity
+                    key={tab}
+                    onPress={() => setActiveTab(tab)}
+                    activeOpacity={0.8}
+                    className={`flex-1 py-2 px-1 rounded-xl items-center justify-center min-w-0 ${
+                      isSelected ? 'bg-white shadow-xs' : ''
+                    }`}
+                  >
+                    <Text
+                      className={`text-xs font-bold ${
+                        isSelected ? 'text-slate-900' : 'text-slate-500'
+                      }`}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Search Input */}
+            <View className="md:w-96">
+              <View className="flex-row items-center bg-white border border-slate-200/80 rounded-xl px-3 h-11 shadow-xs">
+                <Ionicons name="search" size={16} color="#94A3B8" />
+                <TextInput
+                  placeholder="Search bills, customer, category..."
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  className="flex-1 ml-2 text-sm text-slate-900 font-medium"
+                  placeholderTextColor="#94A3B8"
+                />
+                {searchQuery ? (
+                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            </View>
+          </View>
+
+          {/* Transaction List */}
+          <FlatList
+            data={filteredList}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, paddingBottom: 24 }}
+            ListEmptyComponent={
+              <View className="p-12 items-center bg-white rounded-3xl mx-4 mt-4 border border-dashed border-slate-200">
+                <View className="w-12 h-12 rounded-2xl bg-blue-50 items-center justify-center mb-2">
+                  <Ionicons name="receipt-outline" size={24} color="#2563eb" />
+                </View>
+                <Text className="text-sm font-bold text-slate-800">No Transactions Found</Text>
+                <Text className="text-xs text-slate-400 text-center mt-1">
+                  Try changing the search query or tab filter.
+                </Text>
+              </View>
+            }
+          />
+        </View>
       </View>
     </SafeAreaView>
   );

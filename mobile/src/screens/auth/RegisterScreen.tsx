@@ -55,77 +55,86 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
   return (
     <SafeAreaView className="flex-1 bg-surface-canvas" edges={['top', 'left', 'right', 'bottom']}>
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-        className="px-6 py-10"
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}
+        className="px-4 py-8"
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand Header */}
-        <View className="mb-8 items-center">
-          <View className="w-16 h-16 bg-slate-900 rounded-3xl items-center justify-center mb-4 shadow-xl shadow-slate-900/30 border border-slate-800">
-            <Ionicons name="storefront" size={30} color="#38bdf8" />
+        <View className="w-full max-w-md mx-auto">
+          {/* Brand Header */}
+          <View className="mb-8 items-center">
+            <View className="w-16 h-16 bg-slate-900 rounded-3xl items-center justify-center mb-4 shadow-xl shadow-slate-900/30 border border-slate-800">
+              <Ionicons name="storefront" size={30} color="#38bdf8" />
+            </View>
+            <Text className="text-2xl font-black text-slate-900 tracking-tight">Create Merchant Account</Text>
+            <Text className="text-slate-500 text-sm mt-1 text-center font-medium">
+              Start billing, tracking stock & managing Khata in minutes
+            </Text>
+
+            <View className="mt-3 flex-row items-center bg-blue-50/80 px-3 py-1 rounded-full border border-blue-200/60">
+              <Ionicons name="shield-checkmark" size={13} color="#2563eb" />
+              <Text className="text-[11px] font-bold text-blue-700 ml-1.5 uppercase tracking-wider">
+                Instant Cloud Setup
+              </Text>
+            </View>
           </View>
-          <Text className="text-2xl font-black text-slate-900 tracking-tight">Create Merchant Account</Text>
-          <Text className="text-slate-500 text-sm mt-1 text-center font-medium">
-            Start billing, tracking stock & managing Khata in minutes
-          </Text>
-        </View>
 
-        {/* Form Card */}
-        <View className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-          <Input
-            label="Full Name"
-            placeholder="e.g. Rahul Sharma"
-            value={name}
-            onChangeText={setName}
-            prefix={<Ionicons name="person-outline" size={18} color="#94A3B8" />}
-          />
-
-          <Input
-            label="Email Address"
-            placeholder="owner@business.com"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            prefix={<Ionicons name="mail-outline" size={18} color="#94A3B8" />}
-          />
-
-          <Input
-            label="Password (min 6 characters)"
-            placeholder="••••••••"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            prefix={<Ionicons name="lock-closed-outline" size={18} color="#94A3B8" />}
-            suffix={
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7}>
-                <Ionicons
-                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={18}
-                  color="#94A3B8"
-                />
-              </TouchableOpacity>
-            }
-          />
-
-          <View className="mt-2">
-            <Button
-              title="Create Account & Continue"
-              size="lg"
-              onPress={handleRegister}
-              loading={loading}
-              icon={<Ionicons name="arrow-forward" size={18} color="#fff" />}
-              iconPosition="right"
+          {/* Form Card */}
+          <View className="bg-white p-6 md:p-8 rounded-3xl border border-slate-200/90 shadow-sm">
+            <Input
+              label="Full Name"
+              placeholder="e.g. Rahul Sharma"
+              value={name}
+              onChangeText={setName}
+              prefix={<Ionicons name="person-outline" size={18} color="#94A3B8" />}
             />
-          </View>
-        </View>
 
-        {/* Switch to Login */}
-        <View className="flex-row justify-center items-center mt-6">
-          <Text className="text-sm text-slate-500 font-medium">Already registered? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Login')} activeOpacity={0.7}>
-            <Text className="text-brand-600 font-bold text-sm">Sign In</Text>
-          </TouchableOpacity>
+            <Input
+              label="Email Address"
+              placeholder="owner@business.com"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              prefix={<Ionicons name="mail-outline" size={18} color="#94A3B8" />}
+            />
+
+            <Input
+              label="Password (min 6 characters)"
+              placeholder="••••••••"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              prefix={<Ionicons name="lock-closed-outline" size={18} color="#94A3B8" />}
+              suffix={
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} activeOpacity={0.7}>
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color="#94A3B8"
+                  />
+                </TouchableOpacity>
+              }
+            />
+
+            <View className="mt-3">
+              <Button
+                title="Create Account & Continue"
+                size="lg"
+                onPress={handleRegister}
+                loading={loading}
+                icon={<Ionicons name="arrow-forward" size={18} color="#fff" />}
+                iconPosition="right"
+              />
+            </View>
+          </View>
+
+          {/* Switch to Login */}
+          <View className="flex-row justify-center items-center mt-6">
+            <Text className="text-sm text-slate-500 font-medium">Already registered? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Login')} activeOpacity={0.7}>
+              <Text className="text-brand-600 font-bold text-sm">Sign In</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

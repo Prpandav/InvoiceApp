@@ -8,17 +8,20 @@ import {
   Modal,
   TextInput,
   Image,
+  Linking,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Transaction, TransactionItem, PaymentMode } from '../../types/models';
 import { transactionDao } from '../../database/dao/transactionDao';
+import { partyDao } from '../../database/dao/partyDao';
 import { useAuth } from '../../context/AuthContext';
 import { formatRupees } from '../../utils/currency';
 import { formatDisplayDate } from '../../utils/dates';
 import { Badge } from '../../components/common/Badge';
-import { printInvoiceDirect, shareInvoicePdf } from '../../services/pdfGenerator';
+import { printInvoiceDirect, shareInvoicePdf, formatInvoiceWhatsAppText } from '../../services/pdfGenerator';
 import { Button } from '../../components/common/Button';
 
 export const InvoiceDetailScreen = ({ route, navigation }: any) => {
@@ -130,8 +133,52 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
     }
   };
 
+  const handleShareWhatsApp = async () => {
+    try {
+      const party = transaction.partyId ? partyDao.getById(transaction.partyId) : null;
+      const partyPhone = party?.phoneNumber || '';
+      const message = formatInvoiceWhatsAppText({ business: activeBusiness, transaction, items });
+
+      if (Platform.OS === 'web') {
+        const cleanPhone = partyPhone.replace(/[^0-9]/g, '');
+        const phoneWithCountry = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+        const url = phoneWithCountry
+          ? `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(message)}`
+          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(url, '_blank');
+        return;
+      }
+
+      // Native mobile
+      if (partyPhone) {
+        const cleanPhone = partyPhone.replace(/[^0-9]/g, '');
+        const phoneWithCountry = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+        const nativeUrl = `whatsapp://send?phone=${phoneWithCountry}&text=${encodeURIComponent(message)}`;
+        const canOpen = await Linking.canOpenURL(nativeUrl);
+        if (canOpen) {
+          await Linking.openURL(nativeUrl);
+          return;
+        }
+      }
+
+      // Fallback on mobile: system share sheet with PDF
+      await shareInvoicePdf({ business: activeBusiness, transaction, items });
+    } catch (err) {
+      console.error('WhatsApp share error:', err);
+      if (Platform.OS === 'web') {
+        window.alert('Could not open WhatsApp.');
+      } else {
+        Alert.alert('Share Error', 'Could not open WhatsApp.');
+      }
+    }
+  };
+
   const handleShare = async () => {
     try {
+      if (Platform.OS === 'web') {
+        await handleShareWhatsApp();
+        return;
+      }
       await shareInvoicePdf({ business: activeBusiness, transaction, items });
     } catch (err) {
       Alert.alert('Share Error', 'Could not export invoice PDF.');
@@ -141,31 +188,35 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top', 'left', 'right', 'bottom']}>
       {/* Top Header */}
-      <View className="px-4 py-3.5 border-b border-slate-200/70 bg-white flex-row items-center justify-between shadow-xs">
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-          className="p-1.5 bg-slate-100 rounded-xl"
-        >
-          <Ionicons name="arrow-back" size={20} color="#0f172a" />
-        </TouchableOpacity>
-        <Text className="text-base font-black text-slate-900 tracking-tight">
-          {transaction.invoiceNumber || 'Tax Invoice'}
-        </Text>
-        <TouchableOpacity
-          onPress={handleShare}
-          activeOpacity={0.7}
-          className="p-1.5 bg-blue-50 rounded-xl"
-        >
-          <Ionicons name="share-social-outline" size={19} color="#2563eb" />
-        </TouchableOpacity>
+      <View className="w-full bg-white border-b border-slate-200/70 shadow-xs">
+        <View className="w-full max-w-4xl mx-auto px-4 md:px-6 py-3.5 flex-row items-center justify-between">
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+            className="p-1.5 bg-slate-100 active:bg-slate-200 rounded-xl"
+          >
+            <Ionicons name="arrow-back" size={20} color="#0f172a" />
+          </TouchableOpacity>
+          <Text className="text-base font-black text-slate-900 tracking-tight">
+            {transaction.invoiceNumber || 'Tax Invoice'}
+          </Text>
+          <TouchableOpacity
+            onPress={handleShare}
+            activeOpacity={0.7}
+            className="p-1.5 bg-blue-50 active:bg-blue-100 rounded-xl"
+          >
+            <Ionicons name="share-social-outline" size={19} color="#2563eb" />
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <View className="flex-1 bg-surface-canvas">
+      <View className="flex-1 bg-surface-canvas flex-col">
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
+          className="flex-1"
+          contentContainerStyle={{ padding: 16, paddingBottom: 24, width: '100%', alignItems: 'center' }}
           keyboardShouldPersistTaps="handled"
         >
+          <View className="w-full max-w-4xl mx-auto">
         {/* Voided Alert Banner */}
         {isVoided && (
           <View className="bg-rose-50 border border-rose-300 p-4 rounded-2xl mb-4 shadow-xs">
@@ -417,25 +468,26 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
             <Text className="font-bold text-xs text-rose-600 uppercase ml-1.5">Void / Cancel Bill</Text>
           </TouchableOpacity>
         )}
-      </ScrollView>
+          </View>
+        </ScrollView>
 
-      {/* Pinned Bottom WhatsApp Share Dock */}
-      <View className="absolute bottom-0 left-0 right-0 p-4 bg-white/95 border-t border-slate-200/80 shadow-2xl flex-row">
-        <View className="flex-1">
-          <Button
-            title="Share Bill On WhatsApp"
-            variant="whatsapp"
-            icon={<Ionicons name="logo-whatsapp" size={19} color="#fff" />}
-            onPress={handleShare}
-          />
+        {/* Pinned Bottom WhatsApp Share Dock */}
+        <View className="w-full bg-white/95 border-t border-slate-200/80 p-3.5 shadow-lg" style={{ flexShrink: 0 }}>
+          <View className="w-full max-w-4xl mx-auto">
+            <Button
+              title="Share Bill On WhatsApp"
+              variant="whatsapp"
+              icon={<Ionicons name="logo-whatsapp" size={19} color="#fff" />}
+              onPress={handleShareWhatsApp}
+            />
+          </View>
         </View>
-      </View>
       </View>
 
       {/* Record Payment Modal */}
       <Modal visible={payModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/60">
-          <View className="bg-white p-5 rounded-t-3xl shadow-2xl">
+        <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
+          <View className="bg-white p-5 rounded-t-3xl md:rounded-3xl md:max-w-md w-full shadow-2xl">
             <View className="flex-row justify-between items-center mb-4">
               <Text className="text-lg font-black text-slate-900">Record Payment</Text>
               <TouchableOpacity onPress={() => setPayModalVisible(false)} className="p-1">
@@ -491,8 +543,8 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
 
       {/* Void Invoice Confirmation Modal */}
       <Modal visible={voidModalVisible} animationType="slide" transparent>
-        <View className="flex-1 justify-end bg-black/60">
-          <View className="bg-white p-5 rounded-t-3xl shadow-2xl">
+        <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
+          <View className="bg-white p-5 rounded-t-3xl md:rounded-3xl md:max-w-md w-full shadow-2xl">
             <View className="flex-row justify-between items-center mb-3">
               <Text className="text-lg font-black text-rose-600">Void / Cancel Invoice</Text>
               <TouchableOpacity onPress={() => setVoidModalVisible(false)} className="p-1">
