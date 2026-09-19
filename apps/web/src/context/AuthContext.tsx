@@ -27,9 +27,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshBusiness = useCallback(async () => {
     try {
       const res = await api.get('/business');
-      if (res.data?.success && res.data?.data) {
-        setBusiness(res.data.data);
-        localStorage.setItem('invoice_app_business', JSON.stringify(res.data.data));
+      const bData = res.data?.business || (res.data?.id ? res.data : res.data?.data);
+      if (bData && bData.id) {
+        setBusiness(bData);
+        localStorage.setItem('invoice_app_business', JSON.stringify(bData));
       }
     } catch {
       // Business profile may not be created yet
@@ -50,9 +51,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Fetch fresh user profile in background
         api.get('/auth/me').then((res) => {
-          if (res.data?.success && res.data?.data) {
-            setUser(res.data.data);
-            localStorage.setItem('invoice_app_user', JSON.stringify(res.data.data));
+          const freshUser = res.data?.user || res.data?.data;
+          if (freshUser) {
+            setUser(freshUser);
+            localStorage.setItem('invoice_app_user', JSON.stringify(freshUser));
+          }
+          const freshBusiness = res.data?.business;
+          if (freshBusiness) {
+            setBusiness(freshBusiness);
+            localStorage.setItem('invoice_app_business', JSON.stringify(freshBusiness));
           }
         }).catch(() => {});
 
@@ -68,36 +75,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const res = await api.post('/auth/login', { email, password });
-    if (res.data?.success) {
-      const { token: newToken, user: newUser } = res.data.data;
-      setToken(newToken);
-      setUser(newUser);
-      localStorage.setItem('invoice_app_token', newToken);
-      localStorage.setItem('invoice_app_user', JSON.stringify(newUser));
+    const token = res.data?.token || res.data?.data?.token;
+    const user = res.data?.user || res.data?.data?.user;
 
-      // Fetch business profile associated with this account
-      try {
-        const bRes = await api.get('/business');
-        if (bRes.data?.success && bRes.data?.data) {
-          setBusiness(bRes.data.data);
-          localStorage.setItem('invoice_app_business', JSON.stringify(bRes.data.data));
-        }
-      } catch {}
+    if (token && user) {
+      setToken(token);
+      setUser(user);
+      localStorage.setItem('invoice_app_token', token);
+      localStorage.setItem('invoice_app_user', JSON.stringify(user));
+
+      const bProfile = res.data?.business || res.data?.data?.business;
+      if (bProfile) {
+        setBusiness(bProfile);
+        localStorage.setItem('invoice_app_business', JSON.stringify(bProfile));
+      } else {
+        // Try fetching business profile
+        try {
+          const bRes = await api.get('/business');
+          const bData = bRes.data?.business || (bRes.data?.id ? bRes.data : bRes.data?.data);
+          if (bData && bData.id) {
+            setBusiness(bData);
+            localStorage.setItem('invoice_app_business', JSON.stringify(bData));
+          }
+        } catch {}
+      }
     } else {
-      throw new Error(res.data?.message || 'Login failed');
+      throw new Error(res.data?.error || res.data?.message || 'Login failed');
     }
   };
 
   const register = async (name: string, email: string, password: string) => {
     const res = await api.post('/auth/register', { name, email, password });
-    if (res.data?.success) {
-      const { token: newToken, user: newUser } = res.data.data;
-      setToken(newToken);
-      setUser(newUser);
-      localStorage.setItem('invoice_app_token', newToken);
-      localStorage.setItem('invoice_app_user', JSON.stringify(newUser));
+    const token = res.data?.token || res.data?.data?.token;
+    const user = res.data?.user || res.data?.data?.user;
+
+    if (token && user) {
+      setToken(token);
+      setUser(user);
+      localStorage.setItem('invoice_app_token', token);
+      localStorage.setItem('invoice_app_user', JSON.stringify(user));
+
+      const bProfile = res.data?.business || res.data?.data?.business;
+      if (bProfile) {
+        setBusiness(bProfile);
+        localStorage.setItem('invoice_app_business', JSON.stringify(bProfile));
+      }
     } else {
-      throw new Error(res.data?.message || 'Registration failed');
+      throw new Error(res.data?.error || res.data?.message || 'Registration failed');
     }
   };
 
