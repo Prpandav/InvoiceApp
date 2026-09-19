@@ -1,0 +1,209 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Building2, Save, CheckCircle2 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
+import axios from 'axios';
+
+export default function SettingsPage() {
+  const { business, refreshBusiness } = useAuth();
+
+  const [businessName, setBusinessName] = useState(business?.businessName || '');
+  const [phone, setPhone] = useState(business?.phone || '');
+  const [email, setEmail] = useState(business?.email || '');
+  const [gstin, setGstin] = useState(business?.gstin || '');
+  const [stateCode, setStateCode] = useState(business?.stateCode || '24');
+  const [address, setAddress] = useState(business?.address || '');
+  const [upiId, setUpiId] = useState(business?.upiId || '');
+  const [bankName, setBankName] = useState(business?.bankName || '');
+  const [bankAccountNo, setBankAccountNo] = useState(business?.bankAccountNo || '');
+  const [bankIfsc, setBankIfsc] = useState(business?.bankIfsc || '');
+  const [invoiceFooterNote, setInvoiceFooterNote] = useState(business?.invoiceFooterNote || '');
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!businessName.trim() || !phone.trim()) {
+      setError('Business name and phone number are required.');
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      setError('');
+      setSavedSuccess(false);
+
+      const payload = {
+        businessName: businessName.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        gstin: gstin.trim().toUpperCase() || null,
+        stateCode: stateCode.trim() || '24',
+        address: address.trim() || null,
+        upiId: upiId.trim() || null,
+        bankName: bankName.trim() || null,
+        bankAccountNo: bankAccountNo.trim() || null,
+        bankIfsc: bankIfsc.trim().toUpperCase() || null,
+        invoiceFooterNote: invoiceFooterNote.trim() || null,
+      };
+
+      if (business?.id) {
+        await api.put(`/business/${business.id}`, payload);
+      } else {
+        await api.post('/business', payload);
+      }
+
+      await refreshBusiness();
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: unknown) {
+      let msg = 'Failed to save settings.';
+      if (axios.isAxiosError(err)) {
+        msg = err.response?.data?.message || err.message || msg;
+      } else if (err instanceof Error) {
+        msg = err.message;
+      }
+      setError(msg);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div className="pb-2 border-b border-slate-200/80">
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Business Profile & Settings</h1>
+        <p className="text-xs text-slate-500 mt-0.5">
+          These details are automatically printed on your tax invoices and synced with your mobile app.
+        </p>
+      </div>
+
+      {savedSuccess && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>Business settings saved successfully! Synced to cloud.</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSave}>
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <CardTitle>Store & Tax Credentials</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Store / Business Name *"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                required
+              />
+              <Input
+                label="Contact Phone Number *"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+              />
+              <Input
+                label="Email Address"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <Input
+                label="GSTIN (15-character)"
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                placeholder="24AAAAA0000A1Z5"
+              />
+              <Input
+                label="State Code (e.g. 24 for Gujarat)"
+                value={stateCode}
+                onChange={(e) => setStateCode(e.target.value)}
+              />
+              <Input
+                label="UPI ID (VPA for QR payments)"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="merchant@okhdfcbank"
+              />
+            </div>
+
+            <Input
+              label="Store Address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Shop No. 12, Main Market Road..."
+            />
+
+            <div className="pt-3 border-t border-slate-100">
+              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">
+                Bank Settlement Details
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Bank Name"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="HDFC Bank"
+                />
+                <Input
+                  label="Account Number"
+                  value={bankAccountNo}
+                  onChange={(e) => setBankAccountNo(e.target.value)}
+                  placeholder="50200012345678"
+                />
+                <Input
+                  label="IFSC Code"
+                  value={bankIfsc}
+                  onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
+                  placeholder="HDFC0001234"
+                />
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100">
+              <Input
+                label="Invoice Footer Note"
+                value={invoiceFooterNote}
+                onChange={(e) => setInvoiceFooterNote(e.target.value)}
+                placeholder="Thank you for your business! Goods once sold will not be taken back."
+              />
+            </div>
+          </CardContent>
+          <CardFooter>
+            <span className="text-xs text-slate-400">
+              Changes reflect immediately on new bills and mobile devices.
+            </span>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              isLoading={isSaving}
+              leftIcon={<Save className="w-4 h-4" />}
+            >
+              Save Profile
+            </Button>
+          </CardFooter>
+        </Card>
+      </form>
+    </div>
+  );
+}
+
