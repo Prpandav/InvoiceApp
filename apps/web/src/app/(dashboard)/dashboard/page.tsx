@@ -93,7 +93,7 @@ export default function DashboardPage() {
           >
             Day-End Z-Report
           </Button>
-          <Link href="/invoices">
+          <Link href="/invoices/new">
             <Button size="md" variant="primary" leftIcon={<Plus className="w-4 h-4" />}>
               Create Invoice
             </Button>
@@ -219,7 +219,7 @@ export default function DashboardPage() {
                         {d.totalPaise > 0 ? formatRupees(d.totalPaise).replace('.00', '') : '₹0'}
                       </span>
                       {/* Bar */}
-                      <div className="w-full max-w-[48px] bg-slate-100 rounded-t-xl overflow-hidden flex flex-col justify-end h-32">
+                      <div className="w-full max-w-12 bg-slate-100 rounded-t-xl overflow-hidden flex flex-col justify-end h-32">
                         <div
                           style={{ height: `${heightPercent}%` }}
                           className={`w-full rounded-t-xl transition-all duration-500 ${

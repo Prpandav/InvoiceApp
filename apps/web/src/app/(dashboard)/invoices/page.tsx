@@ -18,6 +18,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { SlideOver } from '@/components/ui/SlideOver';
+import { InvoicePrintModal } from '@/components/invoice/InvoicePrintModal';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -34,6 +35,7 @@ export default function InvoicesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<Transaction | null>(null);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   // Filtered transactions
   const filteredTransactions = useMemo(() => {
@@ -127,7 +129,7 @@ export default function InvoicesPage() {
           >
             Export CSV
           </Button>
-          <Link href="/invoices">
+          <Link href="/invoices/new">
             <Button size="sm" variant="primary" leftIcon={<Plus className="w-4 h-4" />}>
               + Create Bill
             </Button>
@@ -285,7 +287,7 @@ export default function InvoicesPage() {
               variant="primary"
               size="sm"
               leftIcon={<Printer className="w-4 h-4" />}
-              onClick={() => window.print()}
+              onClick={() => setIsPrintModalOpen(true)}
             >
               Print Invoice
             </Button>
@@ -438,6 +440,14 @@ export default function InvoicesPage() {
           </div>
         )}
       </SlideOver>
+
+      {/* Invoice Print Engine (A4 / 58mm Thermal) */}
+      <InvoicePrintModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        invoice={selectedInvoice}
+        business={business}
+      />
     </div>
   );
 }

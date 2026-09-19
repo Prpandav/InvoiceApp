@@ -7,6 +7,7 @@ import {
   Party,
   Product,
   Transaction,
+  TransactionItem,
 } from '@invoice/shared';
 
 // Initial realistic seed data for fresh accounts
@@ -478,6 +479,87 @@ export function useStoreData() {
     }
   };
 
+  // Add a new transaction (Invoice / Bill)
+  const addTransaction = async (
+    txnData: Omit<Transaction, 'id' | 'businessId' | 'updatedAt'>,
+    items: TransactionItem[]
+  ) => {
+    const id = 'txn-' + Date.now();
+    const newTxn: Transaction = {
+      ...txnData,
+      id,
+      businessId: business?.id || 'default',
+      updatedAt: new Date().toISOString(),
+      items: items.map((it, idx) => ({
+        ...it,
+        id: it.id || `item-${Date.now()}-${idx}`,
+        transactionId: id,
+        updatedAt: new Date().toISOString(),
+      })),
+    };
+
+    // 1. Update transactions
+    setTransactions((prev) => [newTxn, ...prev]);
+
+    // 2. Deduct inventory stock for sold items
+    const updatedProducts: Product[] = [];
+    if (newTxn.transactionType === 'SALE') {
+      setProducts((prev) =>
+        prev.map((p) => {
+          const matchingItem = items.find((it) => it.productId === p.id || it.productName === p.name);
+          if (matchingItem) {
+            const updated = {
+              ...p,
+              stockQuantity: Math.max(0, p.stockQuantity - matchingItem.quantity),
+              updatedAt: new Date().toISOString(),
+            };
+            updatedProducts.push(updated);
+            return updated;
+          }
+          return p;
+        })
+      );
+    }
+
+    // 3. Update customer balance if credit / unpaid
+    let updatedParty: Party | null = null;
+    const pendingAmountPaise = newTxn.grandTotal - (newTxn.paidAmount || 0);
+    if (newTxn.partyId && pendingAmountPaise > 0) {
+      const party = parties.find((p) => p.id === newTxn.partyId);
+      if (party) {
+        updatedParty = {
+          ...party,
+          balance: party.balance + pendingAmountPaise,
+          updatedAt: new Date().toISOString(),
+        };
+        setParties((prev) =>
+          prev.map((p) => (p.id === newTxn.partyId ? (updatedParty as Party) : p))
+        );
+      }
+    }
+
+    // 4. Push to server
+    if (business?.id) {
+      try {
+        const changes: Record<string, unknown> = {
+          transactions: [newTxn],
+          transactionItems: newTxn.items,
+        };
+        if (updatedProducts.length > 0) changes.products = updatedProducts;
+        if (updatedParty) changes.parties = [updatedParty];
+
+        await api.post('/sync/push', {
+          businessId: business.id,
+          changes,
+        });
+      } catch (err) {
+        console.warn('Invoice queued for background sync:', err);
+      }
+    }
+
+    return newTxn;
+  };
+
   return {
     products,
     parties,
@@ -488,6 +570,7 @@ export function useStoreData() {
     updateProduct,
     addParty,
     recordPayment,
+    addTransaction,
     refresh: fetchServerData,
   };
 }

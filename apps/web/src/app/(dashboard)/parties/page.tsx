@@ -248,7 +248,7 @@ export default function PartiesPage() {
             </div>
 
             {/* Scrollable Party Directory List */}
-            <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
+            <div className="divide-y divide-slate-100 max-h-160 overflow-y-auto">
               {filteredParties.length === 0 ? (
                 <div className="p-8 text-center text-slate-400">
                   <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
@@ -275,7 +275,7 @@ export default function PartiesPage() {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {/* Avatar Initials */}
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-slate-100 to-slate-200 border border-slate-300/60 flex items-center justify-center font-bold text-xs text-slate-700 shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-linear-to-tr from-slate-100 to-slate-200 border border-slate-300/60 flex items-center justify-center font-bold text-xs text-slate-700 shrink-0">
                           {p.name.slice(0, 2).toUpperCase()}
                         </div>
                         <div className="min-w-0">
