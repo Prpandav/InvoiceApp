@@ -1,43 +1,474 @@
 'use client';
 
-import React from 'react';
-import { Package, Plus } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
+import React, { useState, useMemo } from 'react';
+import {
+  Package,
+  Plus,
+  Search,
+  AlertTriangle,
+  Edit2,
+  TrendingUp,
+  Percent,
+} from 'lucide-react';
+import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
+import { SlideOver } from '@/components/ui/SlideOver';
+import { useStoreData } from '@/hooks/useStoreData';
+import { formatRupees, Product } from '@invoice/shared';
 
 export default function InventoryPage() {
+  const { products, addProduct, updateProduct } = useStoreData();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [stockFilter, setStockFilter] = useState<'ALL' | 'LOW' | 'OUT'>('ALL');
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  // Form State
+  const [name, setName] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [hsnSacCode, setHsnSacCode] = useState('');
+  const [unitOfMeasure, setUnitOfMeasure] = useState('PCS');
+  const [salePriceRupees, setSalePriceRupees] = useState('');
+  const [purchasePriceRupees, setPurchasePriceRupees] = useState('');
+  const [stockQuantity, setStockQuantity] = useState('');
+  const [lowStockThreshold, setLowStockThreshold] = useState('5');
+  const [taxRate, setTaxRate] = useState('18');
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  // Filtered products list
+  const filteredProducts = useMemo(() => {
+    return products.filter((p) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q)) ||
+        (p.hsnSacCode && p.hsnSacCode.toLowerCase().includes(q));
+
+      const isLow = p.stockQuantity <= (p.lowStockThreshold || 5) && p.stockQuantity > 0;
+      const isOut = p.stockQuantity <= 0;
+
+      if (stockFilter === 'LOW') return matchesSearch && isLow;
+      if (stockFilter === 'OUT') return matchesSearch && isOut;
+      return matchesSearch;
+    });
+  }, [products, searchQuery, stockFilter]);
+
+  // Open Drawer for Add
+  const handleOpenAdd = () => {
+    setEditingProduct(null);
+    setName('');
+    setBarcode('');
+    setHsnSacCode('');
+    setUnitOfMeasure('PCS');
+    setSalePriceRupees('');
+    setPurchasePriceRupees('');
+    setStockQuantity('10');
+    setLowStockThreshold('5');
+    setTaxRate('18');
+    setFormError('');
+    setIsDrawerOpen(true);
+  };
+
+  // Open Drawer for Edit
+  const handleOpenEdit = (product: Product) => {
+    setEditingProduct(product);
+    setName(product.name);
+    setBarcode(product.barcode || '');
+    setHsnSacCode(product.hsnSacCode || '');
+    setUnitOfMeasure(product.unitOfMeasure || 'PCS');
+    setSalePriceRupees((product.salePrice / 100).toString());
+    setPurchasePriceRupees((product.purchasePrice / 100).toString());
+    setStockQuantity(product.stockQuantity.toString());
+    setLowStockThreshold(product.lowStockThreshold.toString());
+    setTaxRate(product.taxRate.toString());
+    setFormError('');
+    setIsDrawerOpen(true);
+  };
+
+  // Save product handler
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setFormError('Product name is required.');
+      return;
+    }
+    const saleNum = parseFloat(salePriceRupees);
+    if (isNaN(saleNum) || saleNum < 0) {
+      setFormError('Please enter a valid selling price.');
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      setFormError('');
+
+      const salePaise = Math.round(saleNum * 100);
+      const purchasePaise = Math.round((parseFloat(purchasePriceRupees) || 0) * 100);
+      const stockNum = parseInt(stockQuantity, 10) || 0;
+      const thresholdNum = parseInt(lowStockThreshold, 10) || 5;
+      const taxNum = parseFloat(taxRate) || 0;
+
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, {
+          name: name.trim(),
+          barcode: barcode.trim() || null,
+          hsnSacCode: hsnSacCode.trim() || '9999',
+          unitOfMeasure,
+          salePrice: salePaise,
+          purchasePrice: purchasePaise,
+          stockQuantity: stockNum,
+          lowStockThreshold: thresholdNum,
+          taxRate: taxNum,
+        });
+      } else {
+        await addProduct({
+          name: name.trim(),
+          barcode: barcode.trim() || null,
+          hsnSacCode: hsnSacCode.trim() || '9999',
+          unitOfMeasure,
+          salePrice: salePaise,
+          purchasePrice: purchasePaise,
+          stockQuantity: stockNum,
+          lowStockThreshold: thresholdNum,
+          taxRate: taxNum,
+        });
+      }
+
+      setIsDrawerOpen(false);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save product.';
+      setFormError(msg);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Profit Margin calculation
+  const saleVal = parseFloat(salePriceRupees) || 0;
+  const purchaseVal = parseFloat(purchasePriceRupees) || 0;
+  const profitMarginPercent =
+    saleVal > 0 ? Math.round(((saleVal - purchaseVal) / saleVal) * 100) : 0;
+
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Inventory Catalog</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            Inventory & Price Catalog
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Stock quantities, HSN codes, and sale/purchase prices.
+            Stock monitoring, HSN classification, and barcode synchronization.
           </p>
         </div>
-        <Button size="sm" variant="primary" leftIcon={<Plus className="w-4 h-4" />}>
+        <Button
+          size="sm"
+          variant="primary"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={handleOpenAdd}
+        >
           + Add Product
         </Button>
       </div>
 
+      {/* Main Table Card */}
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Package className="w-5 h-5 text-indigo-600" />
-            <CardTitle>Catalog Items</CardTitle>
+        <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Stock Filter Tabs */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+            <button
+              onClick={() => setStockFilter('ALL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                stockFilter === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              All Items ({products.length})
+            </button>
+            <button
+              onClick={() => setStockFilter('LOW')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                stockFilter === 'LOW'
+                  ? 'bg-white text-amber-700 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              <span>
+                Low Stock (
+                {
+                  products.filter(
+                    (p) => p.stockQuantity <= (p.lowStockThreshold || 5) && p.stockQuantity > 0
+                  ).length
+                }
+                )
+              </span>
+            </button>
+            <button
+              onClick={() => setStockFilter('OUT')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                stockFilter === 'OUT'
+                  ? 'bg-white text-rose-700 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Out of Stock ({products.filter((p) => p.stockQuantity <= 0).length})
+            </button>
+          </div>
+
+          {/* Search Box */}
+          <div className="relative w-full sm:w-72">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+              <Search className="w-4 h-4" />
+            </div>
+            <input
+              type="text"
+              placeholder="Search product, barcode, HSN..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+            />
           </div>
         </CardHeader>
-        <CardContent className="p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
-            <Package className="w-6 h-6" />
+
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  <th className="px-6 py-3.5">Product Name</th>
+                  <th className="px-6 py-3.5">HSN / SAC</th>
+                  <th className="px-6 py-3.5">Barcode / SKU</th>
+                  <th className="px-6 py-3.5 text-center">Stock Quantity</th>
+                  <th className="px-6 py-3.5 text-right">Purchase Price</th>
+                  <th className="px-6 py-3.5 text-right">Selling Price</th>
+                  <th className="px-6 py-3.5 text-center">Tax Rate</th>
+                  <th className="px-6 py-3.5 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="text-center py-12 text-slate-400">
+                      <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                      <p className="font-semibold text-slate-600">No products found</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Click &apos;+ Add Product&apos; to register items in your catalog.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => {
+                    const isLow =
+                      p.stockQuantity <= (p.lowStockThreshold || 5) && p.stockQuantity > 0;
+                    const isOut = p.stockQuantity <= 0;
+
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-3.5">
+                          <div className="font-bold text-slate-900">{p.name}</div>
+                          <div className="text-[11px] text-slate-400">Unit: {p.unitOfMeasure}</div>
+                        </td>
+                        <td className="px-6 py-3.5 font-mono text-slate-500 font-medium">
+                          {p.hsnSacCode || '-'}
+                        </td>
+                        <td className="px-6 py-3.5 font-mono text-slate-500 text-[11px]">
+                          {p.barcode || '-'}
+                        </td>
+                        <td className="px-6 py-3.5 text-center">
+                          <Badge
+                            variant={
+                              isOut ? 'danger' : isLow ? 'warning' : 'success'
+                            }
+                          >
+                            {p.stockQuantity} {p.unitOfMeasure}
+                          </Badge>
+                        </td>
+                        <td className="px-6 py-3.5 text-right font-mono text-slate-500">
+                          {formatRupees(p.purchasePrice)}
+                        </td>
+                        <td className="px-6 py-3.5 text-right font-black text-slate-900 font-mono">
+                          {formatRupees(p.salePrice)}
+                        </td>
+                        <td className="px-6 py-3.5 text-center">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold font-mono text-[11px]">
+                            {p.taxRate}%
+                          </span>
+                        </td>
+                        <td className="px-6 py-3.5 text-center">
+                          <button
+                            onClick={() => handleOpenEdit(p)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            title="Edit product"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-          <h3 className="text-sm font-bold text-slate-900">Desktop Inventory Table Ready for Phase 3</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Desktop slide-over drawers for adding and editing products, low-stock threshold alerts, and barcode management.
-          </p>
         </CardContent>
       </Card>
+
+      {/* SlideOver Drawer: Add / Edit Product */}
+      <SlideOver
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        title={editingProduct ? 'Edit Catalog Item' : 'New Catalog Product'}
+        description="Synchronizes immediately with mobile scanner & web billing"
+        width="lg"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDrawerOpen(false)}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSaveProduct}
+              isLoading={isSaving}
+            >
+              {editingProduct ? 'Save Changes' : 'Create Product'}
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={handleSaveProduct} className="space-y-4">
+          {formError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+              {formError}
+            </div>
+          )}
+
+          <Input
+            label="Product Title / Name *"
+            placeholder="e.g. Royal Basmati Rice 5kg"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Barcode / EAN Code"
+              placeholder="e.g. 8901234567890"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+            />
+            <Input
+              label="HSN / SAC Code *"
+              placeholder="e.g. 1006"
+              value={hsnSacCode}
+              onChange={(e) => setHsnSacCode(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+                Unit of Measure
+              </label>
+              <select
+                value={unitOfMeasure}
+                onChange={(e) => setUnitOfMeasure(e.target.value)}
+                className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              >
+                <option value="PCS">PCS (Pieces)</option>
+                <option value="BAG">BAG (Bags / Sacks)</option>
+                <option value="KG">KG (Kilograms)</option>
+                <option value="LTR">LTR (Liters)</option>
+                <option value="PKT">PKT (Packets)</option>
+                <option value="BOX">BOX (Cartons)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+                GST Tax Rate
+              </label>
+              <select
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              >
+                <option value="0">0% (Nil / Exempted)</option>
+                <option value="5">5% (Essential Commodities)</option>
+                <option value="12">12% (Standard Low)</option>
+                <option value="18">18% (Standard High)</option>
+                <option value="28">28% (Luxury / De-merit)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Input
+              label="Purchase Cost Price (₹)"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              value={purchasePriceRupees}
+              onChange={(e) => setPurchasePriceRupees(e.target.value)}
+            />
+            <Input
+              label="Retail Selling Price (₹) *"
+              type="number"
+              step="0.01"
+              placeholder="0.00"
+              value={salePriceRupees}
+              onChange={(e) => setSalePriceRupees(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Dynamic Profit Margin Pill */}
+          {saleVal > 0 && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <span>Estimated Gross Margin:</span>
+              </div>
+              <div className="flex items-center gap-1 font-black text-emerald-700 font-mono text-sm">
+                <span>{profitMarginPercent}</span>
+                <Percent className="w-3.5 h-3.5" />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <Input
+              label="Current In-Stock Quantity *"
+              type="number"
+              placeholder="0"
+              value={stockQuantity}
+              onChange={(e) => setStockQuantity(e.target.value)}
+              required
+            />
+            <Input
+              label="Low Stock Warning Limit"
+              type="number"
+              placeholder="5"
+              value={lowStockThreshold}
+              onChange={(e) => setLowStockThreshold(e.target.value)}
+            />
+          </div>
+        </form>
+      </SlideOver>
     </div>
   );
 }
-

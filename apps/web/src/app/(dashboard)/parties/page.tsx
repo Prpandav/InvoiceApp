@@ -1,43 +1,668 @@
 'use client';
 
-import React from 'react';
-import { Users, UserPlus } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import {
+  Users,
+  UserPlus,
+  Search,
+  Phone,
+  MapPin,
+  Share2,
+  Download,
+  Receipt,
+  PlusCircle,
+  MinusCircle,
+} from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
+import { Modal } from '@/components/ui/Modal';
+import { useStoreData } from '@/hooks/useStoreData';
+import { useAuth } from '@/context/AuthContext';
+import {
+  formatRupees,
+  formatDisplayDate,
+  PartyType,
+} from '@invoice/shared';
 
 export default function PartiesPage() {
+  const { business } = useAuth();
+  const { parties, transactions, addParty, recordPayment } = useStoreData();
+
+  const [activeTab, setActiveTab] = useState<'CUSTOMER' | 'SUPPLIER'>('CUSTOMER');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPartyId, setSelectedPartyId] = useState<string>('');
+
+  // Modals
+  const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
+  const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
+  const [paymentType, setPaymentType] = useState<'PAYMENT_IN' | 'PAYMENT_OUT'>('PAYMENT_IN');
+  const [paymentAmountRupees, setPaymentAmountRupees] = useState('');
+  const [paymentNotes, setPaymentNotes] = useState('');
+
+  // Add Party Form State
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newGstin, setNewGstin] = useState('');
+  const [newAddress, setNewAddress] = useState('');
+  const newStateCode = '24';
+  const [newPartyType, setNewPartyType] = useState<PartyType>('CUSTOMER');
+  const [isSavingParty, setIsSavingParty] = useState(false);
+  const [partyError, setPartyError] = useState('');
+
+  // Filter parties by active tab and search query
+  const filteredParties = useMemo(() => {
+    return parties.filter((p) => {
+      const matchesType =
+        activeTab === 'CUSTOMER'
+          ? p.partyType === 'CUSTOMER' || p.partyType === 'BOTH'
+          : p.partyType === 'SUPPLIER' || p.partyType === 'BOTH';
+
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.phoneNumber && p.phoneNumber.includes(q)) ||
+        (p.gstin && p.gstin.toLowerCase().includes(q));
+
+      return matchesType && matchesSearch;
+    });
+  }, [parties, activeTab, searchQuery]);
+
+  // Selected party object
+  const selectedParty = useMemo(() => {
+    if (!selectedPartyId && filteredParties.length > 0) {
+      return filteredParties[0];
+    }
+    return parties.find((p) => p.id === selectedPartyId) || filteredParties[0] || null;
+  }, [selectedPartyId, parties, filteredParties]);
+
+  // Transactions linked to selected party
+  const partyTransactions = useMemo(() => {
+    if (!selectedParty) return [];
+    return transactions.filter(
+      (t) => t.partyId === selectedParty.id || t.partyName === selectedParty.name
+    );
+  }, [selectedParty, transactions]);
+
+  // Handle Add Party
+  const handleCreateParty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) {
+      setPartyError('Contact name is required.');
+      return;
+    }
+
+    try {
+      setIsSavingParty(true);
+      setPartyError('');
+
+      const created = await addParty({
+        name: newName.trim(),
+        phoneNumber: newPhone.trim() || null,
+        gstin: newGstin.trim().toUpperCase() || null,
+        address: newAddress.trim() || null,
+        stateCode: newStateCode.trim() || '24',
+        partyType: newPartyType,
+        balance: 0,
+      });
+
+      setSelectedPartyId(created.id);
+      setIsAddPartyOpen(false);
+      setNewName('');
+      setNewPhone('');
+      setNewGstin('');
+      setNewAddress('');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create contact.';
+      setPartyError(msg);
+    } finally {
+      setIsSavingParty(false);
+    }
+  };
+
+  // Handle Record Payment
+  const handleSavePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedParty) return;
+
+    const num = parseFloat(paymentAmountRupees);
+    if (isNaN(num) || num <= 0) return;
+
+    const amountPaise = Math.round(num * 100);
+    await recordPayment(selectedParty.id, amountPaise, paymentType, paymentNotes);
+    setIsRecordPaymentOpen(false);
+    setPaymentAmountRupees('');
+    setPaymentNotes('');
+  };
+
+  // WhatsApp Reminder Link
+  const handleSendReminder = () => {
+    if (!selectedParty || !selectedParty.phoneNumber) return;
+    const storeName = business?.businessName || 'Our Store';
+    const balanceStr = formatRupees(Math.abs(selectedParty.balance));
+    const msg = encodeURIComponent(
+      `Namaste ${selectedParty.name} ji,\nThis is a friendly reminder from *${storeName}* regarding your pending ledger balance of *${balanceStr}*.\nKindly clear at your earliest convenience. Thank you!`
+    );
+    window.open(`https://wa.me/91${selectedParty.phoneNumber}?text=${msg}`, '_blank');
+  };
+
+  // Export Statement CSV
+  const handleExportStatement = () => {
+    if (!selectedParty) return;
+
+    const headers = ['Date', 'Bill / Ref #', 'Type', 'Debit / Bill (Rs)', 'Credit / Paid (Rs)', 'Status'];
+    const rows = partyTransactions.map((t) => [
+      formatDisplayDate(t.date),
+      t.invoiceNumber || t.id,
+      t.transactionType,
+      (t.grandTotal / 100).toFixed(2),
+      (t.paidAmount / 100).toFixed(2),
+      t.status,
+    ]);
+
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute(
+      'download',
+      `Statement_${selectedParty.name.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Khata & Contacts</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            Khata & Contact Ledger
+          </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Customer receivables (Udhar), supplier payables, and WhatsApp reminders.
+            Single-entry Udhar tracking, customer credit limits, and WhatsApp payment reminders.
           </p>
         </div>
-        <Button size="sm" variant="primary" leftIcon={<UserPlus className="w-4 h-4" />}>
-          + Add Contact
+        <Button
+          size="sm"
+          variant="primary"
+          leftIcon={<UserPlus className="w-4 h-4" />}
+          onClick={() => {
+            setNewPartyType(activeTab);
+            setIsAddPartyOpen(true);
+          }}
+        >
+          + Add New Contact
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Users className="w-5 h-5 text-emerald-600" />
-            <CardTitle>Contact Directory</CardTitle>
+      {/* Master-Detail Split Screen Container */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Pane (Master Contact Directory): 5 Cols */}
+        <div className="lg:col-span-5 space-y-4">
+          <Card>
+            {/* Tab Controls & Search */}
+            <div className="p-4 border-b border-slate-100 space-y-3">
+              <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+                <button
+                  onClick={() => setActiveTab('CUSTOMER')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    activeTab === 'CUSTOMER'
+                      ? 'bg-white text-blue-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  Customers ({parties.filter((p) => p.partyType === 'CUSTOMER' || p.partyType === 'BOTH').length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('SUPPLIER')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    activeTab === 'SUPPLIER'
+                      ? 'bg-white text-indigo-600 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  Suppliers ({parties.filter((p) => p.partyType === 'SUPPLIER' || p.partyType === 'BOTH').length})
+                </button>
+              </div>
+
+              <div className="relative">
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                  <Search className="w-4 h-4" />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search contacts by name or phone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-9 pl-9 pr-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                />
+              </div>
+            </div>
+
+            {/* Scrollable Party Directory List */}
+            <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
+              {filteredParties.length === 0 ? (
+                <div className="p-8 text-center text-slate-400">
+                  <Users className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                  <p className="text-xs font-bold text-slate-600">No contacts found</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Click &apos;+ Add New Contact&apos; to create one.
+                  </p>
+                </div>
+              ) : (
+                filteredParties.map((p) => {
+                  const isSelected = selectedParty?.id === p.id;
+                  const hasUdhar = p.balance > 0;
+                  const hasCredit = p.balance < 0;
+
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => setSelectedPartyId(p.id)}
+                      className={`p-4 cursor-pointer transition-all flex items-center justify-between ${
+                        isSelected
+                          ? 'bg-blue-50/70 border-l-4 border-blue-600'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {/* Avatar Initials */}
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-slate-100 to-slate-200 border border-slate-300/60 flex items-center justify-center font-bold text-xs text-slate-700 shrink-0">
+                          {p.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {p.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
+                            <Phone className="w-3 h-3 text-slate-400" />
+                            <span>{p.phoneNumber || 'No phone'}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Running Balance */}
+                      <div className="text-right shrink-0">
+                        <div
+                          className={`text-xs font-black font-mono ${
+                            hasUdhar
+                              ? 'text-rose-600'
+                              : hasCredit
+                              ? 'text-emerald-600'
+                              : 'text-slate-400'
+                          }`}
+                        >
+                          {formatRupees(Math.abs(p.balance))}
+                        </div>
+                        <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                          {hasUdhar
+                            ? 'You will get'
+                            : hasCredit
+                            ? 'Advance'
+                            : 'Settled'}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </Card>
+        </div>
+
+        {/* Right Pane (Detail Ledger View): 7 Cols */}
+        <div className="lg:col-span-7 space-y-4">
+          {selectedParty ? (
+            <>
+              {/* Selected Party Header Card */}
+              <Card>
+                <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black text-sm shadow-md shadow-blue-500/20">
+                      {selectedParty.name.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg font-black">{selectedParty.name}</CardTitle>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="info">{selectedParty.partyType}</Badge>
+                        {selectedParty.gstin && (
+                          <span className="text-[10px] font-mono text-slate-500 font-semibold">
+                            GST: {selectedParty.gstin}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {selectedParty.phoneNumber && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        leftIcon={<Share2 className="w-4 h-4 text-emerald-600" />}
+                        onClick={handleSendReminder}
+                      >
+                        WhatsApp
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      leftIcon={<Download className="w-4 h-4" />}
+                      onClick={handleExportStatement}
+                    >
+                      Statement
+                    </Button>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  {/* Address & Meta */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/60 flex items-start gap-2.5">
+                      <Phone className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                          Phone Number
+                        </span>
+                        <span className="font-bold text-slate-800 font-mono">
+                          {selectedParty.phoneNumber || 'Not registered'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/60 flex items-start gap-2.5">
+                      <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                          Billing Address
+                        </span>
+                        <span className="font-semibold text-slate-800 truncate block">
+                          {selectedParty.address || 'Standard Address'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Prominent Balance Banner */}
+                  <div
+                    className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      selectedParty.balance > 0
+                        ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+                        : selectedParty.balance < 0
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-wider block opacity-75">
+                        {selectedParty.balance > 0
+                          ? 'Net Outstanding Udhar (Receivable)'
+                          : selectedParty.balance < 0
+                          ? 'Net Advance Received'
+                          : 'Settled Balance'}
+                      </span>
+                      <span className="text-3xl font-black font-mono mt-1 block">
+                        {formatRupees(Math.abs(selectedParty.balance))}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <Button
+                        size="md"
+                        variant="primary"
+                        leftIcon={<PlusCircle className="w-4 h-4" />}
+                        onClick={() => {
+                          setPaymentType('PAYMENT_IN');
+                          setIsRecordPaymentOpen(true);
+                        }}
+                      >
+                        Record Payment
+                      </Button>
+                      <Button
+                        size="md"
+                        variant="outline"
+                        leftIcon={<MinusCircle className="w-4 h-4" />}
+                        onClick={() => {
+                          setPaymentType('PAYMENT_OUT');
+                          setIsRecordPaymentOpen(true);
+                        }}
+                      >
+                        Give Udhar
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Transaction Activity Ledger */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2.5">
+                    <Receipt className="w-4 h-4 text-blue-600" />
+                    <CardTitle className="text-sm">Ledger Activity & History</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-100 bg-slate-50/60 text-[10px] font-bold text-slate-400 uppercase">
+                          <th className="py-2.5 px-4">Date</th>
+                          <th className="py-2.5 px-4">Reference / Bill #</th>
+                          <th className="py-2.5 px-4">Type</th>
+                          <th className="py-2.5 px-4">Status</th>
+                          <th className="py-2.5 px-4 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {partyTransactions.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-8 text-center text-slate-400">
+                              No prior transactions on record for this contact.
+                            </td>
+                          </tr>
+                        ) : (
+                          partyTransactions.map((txn) => (
+                            <tr key={txn.id} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-4 font-medium text-slate-500">
+                                {formatDisplayDate(txn.date)}
+                              </td>
+                              <td className="py-3 px-4 font-mono font-bold text-blue-600">
+                                {txn.invoiceNumber || txn.id}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span className="px-2 py-0.5 rounded-md bg-slate-100 font-mono text-[10px] font-bold text-slate-700">
+                                  {txn.transactionType}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4">
+                                <Badge
+                                  variant={
+                                    txn.status === 'PAID'
+                                      ? 'success'
+                                      : txn.status === 'PARTIAL'
+                                      ? 'warning'
+                                      : 'danger'
+                                  }
+                                >
+                                  {txn.status}
+                                </Badge>
+                              </td>
+                              <td className="py-3 px-4 text-right font-black font-mono text-slate-900">
+                                {formatRupees(txn.grandTotal)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          ) : (
+            <Card className="p-12 text-center text-slate-400">
+              <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+              <h3 className="text-sm font-bold text-slate-700">Select a Contact</h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Choose a customer or supplier from the list on the left to review their ledger.
+              </p>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Modal 1: Add New Contact */}
+      <Modal
+        isOpen={isAddPartyOpen}
+        onClose={() => setIsAddPartyOpen(false)}
+        title="Add New Business Contact"
+        description="Add a customer or vendor to your Khata ledger"
+        maxWidth="md"
+      >
+        <form onSubmit={handleCreateParty} className="space-y-4">
+          {partyError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+              {partyError}
+            </div>
+          )}
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              Contact Classification
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setNewPartyType('CUSTOMER')}
+                className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
+                  newPartyType === 'CUSTOMER'
+                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Customer (Debtor)
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewPartyType('SUPPLIER')}
+                className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
+                  newPartyType === 'SUPPLIER'
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Supplier (Creditor)
+              </button>
+            </div>
           </div>
-        </CardHeader>
-        <CardContent className="p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-            <Users className="w-6 h-6" />
+
+          <Input
+            label="Full Name / Trade Name *"
+            placeholder="e.g. Ramesh Patel or Shreeji Mart"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            required
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Phone Number"
+              placeholder="9876543210"
+              value={newPhone}
+              onChange={(e) => setNewPhone(e.target.value)}
+            />
+            <Input
+              label="GSTIN (Optional)"
+              placeholder="24AAAAA0000A1Z5"
+              value={newGstin}
+              onChange={(e) => setNewGstin(e.target.value.toUpperCase())}
+            />
           </div>
-          <h3 className="text-sm font-bold text-slate-900">Master-Detail Khata Split Ready for Phase 3</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Desktop split layout: browse customers on the left, inspect complete transaction timeline, balances, and WhatsApp reminders on the right.
-          </p>
-        </CardContent>
-      </Card>
+
+          <Input
+            label="Address"
+            placeholder="Street address, City, Pincode"
+            value={newAddress}
+            onChange={(e) => setNewAddress(e.target.value)}
+          />
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddPartyOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={isSavingParty}
+            >
+              Save Contact
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal 2: Record Payment / Give Credit */}
+      <Modal
+        isOpen={isRecordPaymentOpen}
+        onClose={() => setIsRecordPaymentOpen(false)}
+        title={paymentType === 'PAYMENT_IN' ? 'Record Payment In (Jama)' : 'Give Udhar / Debit (Naam)'}
+        description={`Transaction entry for ${selectedParty?.name}`}
+        maxWidth="sm"
+      >
+        <form onSubmit={handleSavePayment} className="space-y-4">
+          <Input
+            label="Amount (₹) *"
+            type="number"
+            step="0.01"
+            placeholder="0.00"
+            value={paymentAmountRupees}
+            onChange={(e) => setPaymentAmountRupees(e.target.value)}
+            autoFocus
+            required
+          />
+
+          <Input
+            label="Payment Notes / Reference"
+            placeholder="e.g. GPay UPI ref #829182, Cash in hand"
+            value={paymentNotes}
+            onChange={(e) => setPaymentNotes(e.target.value)}
+          />
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsRecordPaymentOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+            >
+              Confirm Entry
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
-
