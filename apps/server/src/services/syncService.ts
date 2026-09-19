@@ -12,7 +12,7 @@ export const processBatchSync = async (businessId: string, changes: any) => {
     warrantyClaims: [],
   };
 
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx: any) => {
     // 1. Parties (Sanitized & Khata Balance Synced)
     for (const p of changes.parties || []) {
       // Security: Prevent cross-tenant entity overwrite

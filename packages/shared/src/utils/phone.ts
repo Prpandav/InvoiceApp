@@ -25,3 +25,4 @@ export const extractStateCodeFromGSTIN = (gstin: string): string => {
   }
   return '24'; // Fallback default state code
 };
+

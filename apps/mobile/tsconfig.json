@@ -6,7 +6,11 @@
     "skipLibCheck": true,
     "types": ["node"],
     "moduleResolution": "bundler",
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@invoice/shared": ["../../packages/shared/src/index.ts"],
+      "@invoice/shared/*": ["../../packages/shared/src/*"]
+    }
   },
   "include": [
     "**/*.ts",

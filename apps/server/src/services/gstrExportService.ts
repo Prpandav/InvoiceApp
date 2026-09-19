@@ -31,7 +31,7 @@ export const generateGstr1Csv = async (
     'Category,Invoice Number,Date,Customer Name,GSTIN,Place of Supply,Taxable Value (Rs),CGST (Rs),SGST (Rs),IGST (Rs),Grand Total (Rs)'
   );
 
-  transactions.forEach((txn) => {
+  transactions.forEach((txn: any) => {
     const dateStr = txn.date.toISOString().split('T')[0];
     const customerName = (txn.party?.name || 'Walk-in Customer').replace(/"/g, '""');
     const gstin = txn.party?.gstin || 'URP';
@@ -69,7 +69,7 @@ export const generateGstr1Csv = async (
     }
   >();
 
-  transactions.forEach((txn) => {
+  transactions.forEach((txn: any) => {
     const posState = txn.placeOfSupplyStateCode || txn.party?.stateCode || txn.business.stateCode;
     const isInterState = Boolean(
       posState &&
@@ -77,7 +77,7 @@ export const generateGstr1Csv = async (
       posState !== txn.business.stateCode
     );
 
-    txn.items.forEach((item) => {
+    txn.items.forEach((item: any) => {
       const hsn = item.product?.hsnSacCode || '999999';
       const desc = (item.product?.name || 'Goods').replace(/"/g, '""');
       const uom = item.product?.unitOfMeasure || 'PCS';

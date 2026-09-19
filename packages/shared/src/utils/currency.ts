@@ -12,3 +12,4 @@ export const parseRupeesToPaise = (rupeesStr: string): number => {
   if (isNaN(floatVal)) return 0;
   return Math.round(floatVal * 100);
 };
+

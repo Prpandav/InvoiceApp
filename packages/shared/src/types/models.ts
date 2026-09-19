@@ -113,3 +113,4 @@ export interface Transaction {
   updatedAt?: string;
   isSynced?: number;
 }
+

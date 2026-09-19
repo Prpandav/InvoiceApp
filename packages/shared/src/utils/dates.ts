@@ -10,3 +10,4 @@ export const formatDisplayDate = (isoString: string): string => {
 export const getCurrentISODate = (): string => {
   return new Date().toISOString();
 };
+

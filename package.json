@@ -1,0 +1,17 @@
+{
+  "name": "invoice-app-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:mobile": "npm run start --workspace=apps/mobile",
+    "dev:server": "npm run dev --workspace=apps/server",
+    "build:server": "npm run build --workspace=apps/server",
+    "typecheck:mobile": "npm run typecheck --workspace=apps/mobile",
+    "typecheck:shared": "npm run typecheck --workspace=packages/shared"
+  }
+}
+
