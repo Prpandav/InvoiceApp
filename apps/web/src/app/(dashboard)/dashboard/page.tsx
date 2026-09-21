@@ -47,7 +47,28 @@ export default function DashboardPage() {
 
   const cashInHandPaise = transactions
     .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CASH')
+    .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CASH' && !t.isVoided)
     .reduce((sum, t) => sum + (t.paidAmount || 0), 0);
+
+  const todayExpensesPaise = transactions
+    .filter((t) => t.transactionType === 'EXPENSE' && t.date.startsWith(today) && !t.isVoided)
+    .reduce((sum, t) => sum + (t.grandTotal || 0), 0);
+
+  const todayCashExpensesPaise = transactions
+    .filter(
+      (t) =>
+        t.transactionType === 'EXPENSE' &&
+        t.date.startsWith(today) &&
+        t.paymentMode === 'CASH' &&
+        !t.isVoided
+    )
+    .reduce((sum, t) => sum + (t.grandTotal || 0), 0);
+
+  const todayCreditGivenPaise = transactions
+    .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CREDIT' && !t.isVoided)
+    .reduce((sum, t) => sum + (t.grandTotal - (t.paidAmount || 0)), 0);
+
+  const netCashInDrawerPaise = Math.max(0, cashInHandPaise - todayCashExpensesPaise);
 
   const lowStockCount = products.filter(
     (p) => p.stockQuantity <= (p.lowStockThreshold || 5)
@@ -510,16 +531,25 @@ export default function DashboardPage() {
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
               <span className="text-slate-500 font-medium">Cash Collected:</span>
+              <span className="text-slate-500 font-medium">Cash Sales Inflow:</span>
               <span className="font-bold text-emerald-600 font-mono">{formatRupees(cashInHandPaise)}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Total Expenses Today:</span>
+              <span className="font-bold text-rose-600 font-mono">{formatRupees(todayExpensesPaise)}</span>
+            </div>
+            <div className="flex justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500 font-medium">Cash Expenses Outflow:</span>
+              <span className="font-bold text-rose-600 font-mono">{formatRupees(todayCashExpensesPaise)}</span>
+            </div>
+            <div className="flex justify-between py-2 border-b border-slate-200 bg-slate-50 px-2 rounded-lg font-bold">
+              <span className="text-slate-800">Net Expected Cash in Drawer:</span>
+              <span className="text-blue-600 font-mono text-sm">{formatRupees(netCashInDrawerPaise)}</span>
+            </div>
+            <div className="flex justify-between py-2 border-b border-slate-100">
               <span className="text-slate-500 font-medium">Credit Given (Udhar):</span>
-              <span className="font-bold text-rose-600 font-mono">
-                {formatRupees(
-                  transactions
-                    .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CREDIT')
-                    .reduce((sum, t) => sum + (t.grandTotal - (t.paidAmount || 0)), 0)
-                )}
+              <span className="font-bold text-amber-600 font-mono">
+                {formatRupees(todayCreditGivenPaise)}
               </span>
             </div>
           </div>

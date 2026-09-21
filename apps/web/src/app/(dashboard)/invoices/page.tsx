@@ -13,10 +13,15 @@ import {
   FileText,
   Calendar,
   CreditCard,
+  Ban,
+  CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { Modal } from '@/components/ui/Modal';
+import { Input } from '@/components/ui/Input';
 import { SlideOver } from '@/components/ui/SlideOver';
 import { InvoicePrintModal } from '@/components/invoice/InvoicePrintModal';
 import { useStoreData } from '@/hooks/useStoreData';
@@ -26,22 +31,46 @@ import {
   formatDisplayDate,
   Transaction,
   TransactionStatus,
+  PaymentMode,
 } from '@invoice/shared';
+
+const STATUS_TABS: Array<'ALL' | TransactionStatus | 'VOIDED'> = [
+  'ALL',
+  'PAID',
+  'PARTIAL',
+  'UNPAID',
+  'VOIDED',
+];
 
 export default function InvoicesPage() {
   const { business } = useAuth();
-  const { transactions } = useStoreData();
+  const { transactions, settleInvoice, voidTransaction } = useStoreData();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus | 'VOIDED'>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<Transaction | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+
+  // Voiding Modal State
+  const [isVoidModalOpen, setIsVoidModalOpen] = useState(false);
+  const [voidReason, setVoidReason] = useState('');
+  const [isVoiding, setIsVoiding] = useState(false);
+
+  // Settle Invoice Modal State
+  const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
+  const [settleAmountRupees, setSettleAmountRupees] = useState('');
+  const [settlePaymentMode, setSettlePaymentMode] = useState<PaymentMode>('CASH');
+  const [isSettling, setIsSettling] = useState(false);
 
   // Filtered transactions
   const filteredTransactions = useMemo(() => {
     return transactions.filter((t) => {
       const matchesStatus =
-        statusFilter === 'ALL' ? true : t.status === statusFilter;
+        statusFilter === 'ALL'
+          ? true
+          : statusFilter === 'VOIDED'
+          ? Boolean(t.isVoided)
+          : t.status === statusFilter && !t.isVoided;
 
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
@@ -108,6 +137,59 @@ export default function InvoicesPage() {
     window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
+  // Handle Void invoice
+  const handleConfirmVoid = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedInvoice || !voidReason.trim()) return;
+
+    try {
+      setIsVoiding(true);
+      await voidTransaction(selectedInvoice.id, voidReason.trim());
+      setSelectedInvoice((prev) =>
+        prev ? { ...prev, isVoided: 1, voidReason: voidReason.trim() } : null
+      );
+      setIsVoidModalOpen(false);
+      setVoidReason('');
+    } catch (err) {
+      console.error('Failed to void invoice:', err);
+      alert('Failed to void invoice.');
+    } finally {
+      setIsVoiding(false);
+    }
+  };
+
+  // Handle Settle invoice
+  const handleConfirmSettle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedInvoice) return;
+
+    const num = parseFloat(settleAmountRupees);
+    if (isNaN(num) || num <= 0) return;
+
+    try {
+      setIsSettling(true);
+      const amountPaise = Math.round(num * 100);
+      await settleInvoice(selectedInvoice.id, amountPaise, settlePaymentMode);
+      setSelectedInvoice((prev) => {
+        if (!prev) return null;
+        const newPaid = (prev.paidAmount || 0) + amountPaise;
+        return {
+          ...prev,
+          paidAmount: newPaid,
+          status: newPaid >= prev.grandTotal ? 'PAID' : 'PARTIAL',
+          paymentMode: settlePaymentMode,
+        };
+      });
+      setIsSettleModalOpen(false);
+      setSettleAmountRupees('');
+    } catch (err) {
+      console.error('Failed to settle invoice:', err);
+      alert('Failed to record settlement.');
+    } finally {
+      setIsSettling(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -142,7 +224,7 @@ export default function InvoicesPage() {
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Status Filter Tabs */}
           <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-            {(['ALL', 'PAID', 'PARTIAL', 'UNPAID'] as const).map((tab) => (
+            {STATUS_TABS.map((tab) => (
               <button
                 key={tab}
                 onClick={() => setStatusFilter(tab)}
@@ -231,6 +313,21 @@ export default function InvoicesPage() {
                           >
                             {t.status}
                           </Badge>
+                          {t.isVoided ? (
+                            <Badge variant="danger">VOIDED</Badge>
+                          ) : (
+                            <Badge
+                              variant={
+                                t.status === 'PAID'
+                                  ? 'success'
+                                  : t.status === 'PARTIAL'
+                                  ? 'warning'
+                                  : 'danger'
+                              }
+                            >
+                              {t.status}
+                            </Badge>
+                          )}
                         </td>
                         <td className="px-6 py-3.5 text-right font-mono text-slate-500">
                           {formatRupees(totalTaxPaise)}
@@ -275,6 +372,37 @@ export default function InvoicesPage() {
         width="xl"
         footer={
           <>
+            {!selectedInvoice?.isVoided && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                leftIcon={<Ban className="w-4 h-4 text-rose-600" />}
+                onClick={() => {
+                  setVoidReason('');
+                  setIsVoidModalOpen(true);
+                }}
+              >
+                Void Invoice
+              </Button>
+            )}
+            {!selectedInvoice?.isVoided && selectedInvoice?.status !== 'PAID' && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                onClick={() => {
+                  const pending =
+                    (selectedInvoice?.grandTotal || 0) - (selectedInvoice?.paidAmount || 0);
+                  setSettleAmountRupees((pending / 100).toFixed(2));
+                  setSettlePaymentMode('CASH');
+                  setIsSettleModalOpen(true);
+                }}
+              >
+                Collect Balance
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -296,6 +424,25 @@ export default function InvoicesPage() {
       >
         {selectedInvoice && (
           <div className="space-y-6">
+            {/* Prominent Banner if Voided */}
+            {Boolean(selectedInvoice.isVoided) && (
+              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
+                <div className="font-black flex items-center gap-1.5 text-rose-700 uppercase tracking-wide">
+                  <Ban className="w-4 h-4" />
+                  <span>Invoice Voided / Cancelled</span>
+                </div>
+                <p className="text-[11px] text-slate-600">
+                  Reason:{' '}
+                  <strong className="text-slate-900">
+                    {selectedInvoice.voidReason || 'No reason specified'}
+                  </strong>
+                </p>
+                <p className="text-[10px] text-slate-400">
+                  Stock was restored and ledger balances were reversed.
+                </p>
+              </div>
+            )}
+
             {/* Status & Timestamp Header */}
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
               <div>
@@ -314,6 +461,21 @@ export default function InvoicesPage() {
                   >
                     {selectedInvoice.status}
                   </Badge>
+                  {selectedInvoice.isVoided ? (
+                    <Badge variant="danger">VOIDED</Badge>
+                  ) : (
+                    <Badge
+                      variant={
+                        selectedInvoice.status === 'PAID'
+                          ? 'success'
+                          : selectedInvoice.status === 'PARTIAL'
+                          ? 'warning'
+                          : 'danger'
+                      }
+                    >
+                      {selectedInvoice.status}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="text-right">
@@ -448,6 +610,128 @@ export default function InvoicesPage() {
         invoice={selectedInvoice}
         business={business}
       />
+
+      {/* Modal 1: Void Invoice */}
+      <Modal
+        isOpen={isVoidModalOpen}
+        onClose={() => setIsVoidModalOpen(false)}
+        title="Void / Cancel Invoice"
+        description={`Cancellation for invoice ${selectedInvoice?.invoiceNumber || selectedInvoice?.id}`}
+        maxWidth="md"
+      >
+        <form onSubmit={handleConfirmVoid} className="space-y-4 text-xs">
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold block">Important Notice</span>
+              <span>
+                Voiding this invoice will restore all sold quantities back into product inventory
+                and reverse any customer credit balance added by this bill.
+              </span>
+            </div>
+          </div>
+
+          <Input
+            label="Cancellation Reason *"
+            placeholder="e.g. Customer returned goods, entered by mistake"
+            value={voidReason}
+            onChange={(e) => setVoidReason(e.target.value)}
+            required
+            autoFocus
+          />
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsVoidModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+              isLoading={isVoiding}
+            >
+              Confirm Void
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal 2: Collect / Settle Invoice Balance */}
+      <Modal
+        isOpen={isSettleModalOpen}
+        onClose={() => setIsSettleModalOpen(false)}
+        title="Collect Invoice Balance"
+        description={`Settle bill ${selectedInvoice?.invoiceNumber || selectedInvoice?.id} for ${selectedInvoice?.partyName || 'Customer'}`}
+        maxWidth="sm"
+      >
+        <form onSubmit={handleConfirmSettle} className="space-y-4 text-xs">
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center">
+            <span className="text-slate-500 font-medium">Pending Bill Balance:</span>
+            <span className="font-mono font-black text-sm text-rose-600">
+              {formatRupees(
+                (selectedInvoice?.grandTotal || 0) - (selectedInvoice?.paidAmount || 0)
+              )}
+            </span>
+          </div>
+
+          <Input
+            label="Amount Received (₹) *"
+            type="number"
+            step="0.01"
+            placeholder="0.00"
+            value={settleAmountRupees}
+            onChange={(e) => setSettleAmountRupees(e.target.value)}
+            required
+            autoFocus
+          />
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
+            <div className="grid grid-cols-3 gap-2">
+              {(['CASH', 'UPI', 'BANK_TRANSFER'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setSettlePaymentMode(mode)}
+                  className={`py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                    settlePaymentMode === mode
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSettleModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              isLoading={isSettling}
+            >
+              Confirm Settlement
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

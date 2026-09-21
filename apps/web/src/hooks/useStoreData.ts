@@ -8,6 +8,7 @@ import {
   Product,
   Transaction,
   TransactionItem,
+  PaymentMode,
 } from '@invoice/shared';
 
 // Initial realistic seed data for fresh accounts
@@ -425,7 +426,13 @@ export function useStoreData() {
   };
 
   // Record a payment entry for a party (Udhar / Jama)
-  const recordPayment = async (partyId: string, amountPaise: number, type: 'PAYMENT_IN' | 'PAYMENT_OUT', notes?: string) => {
+  const recordPayment = async (
+    partyId: string,
+    amountPaise: number,
+    type: 'PAYMENT_IN' | 'PAYMENT_OUT',
+    paymentMode: PaymentMode = 'CASH',
+    notes?: string
+  ) => {
     const party = parties.find((p) => p.id === partyId);
     if (!party) return;
 
@@ -434,8 +441,14 @@ export function useStoreData() {
     const balanceAdjustment = type === 'PAYMENT_IN' ? -amountPaise : amountPaise;
     const newBalance = party.balance + balanceAdjustment;
 
+    const updatedParty: Party = {
+      ...party,
+      balance: newBalance,
+      updatedAt: new Date().toISOString(),
+    };
+
     setParties((prev) =>
-      prev.map((p) => (p.id === partyId ? { ...p, balance: newBalance, updatedAt: new Date().toISOString() } : p))
+      prev.map((p) => (p.id === partyId ? updatedParty : p))
     );
 
     // Create a transaction record for this payment
@@ -455,7 +468,7 @@ export function useStoreData() {
       roundOffAmount: 0,
       grandTotal: amountPaise,
       paidAmount: amountPaise,
-      paymentMode: 'CASH',
+      paymentMode,
       status: 'PAID',
       isVoided: 0,
       voidReason: notes || null,
@@ -469,7 +482,7 @@ export function useStoreData() {
         await api.post('/sync/push', {
           businessId: business.id,
           changes: {
-            parties: [{ ...party, balance: newBalance, updatedAt: new Date().toISOString() }],
+            parties: [updatedParty],
             transactions: [paymentTxn],
           },
         });
@@ -477,6 +490,207 @@ export function useStoreData() {
         console.warn('Payment queued for sync:', err);
       }
     }
+    return paymentTxn;
+  };
+
+  // Settle an unpaid/partial invoice
+  const settleInvoice = async (
+    transactionId: string,
+    amountPaise: number,
+    paymentMode: PaymentMode = 'CASH'
+  ) => {
+    const txn = transactions.find((t) => t.id === transactionId);
+    if (!txn) return;
+
+    const newPaidAmount = Math.min(txn.grandTotal, (txn.paidAmount || 0) + amountPaise);
+    const newStatus = newPaidAmount >= txn.grandTotal ? 'PAID' : 'PARTIAL';
+
+    const updatedTxn: Transaction = {
+      ...txn,
+      paidAmount: newPaidAmount,
+      status: newStatus,
+      paymentMode,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === transactionId ? updatedTxn : t))
+    );
+
+    let updatedParty: Party | null = null;
+    if (txn.partyId) {
+      const party = parties.find((p) => p.id === txn.partyId);
+      if (party) {
+        updatedParty = {
+          ...party,
+          balance: Math.max(0, party.balance - amountPaise),
+          updatedAt: new Date().toISOString(),
+        };
+        setParties((prev) =>
+          prev.map((p) => (p.id === txn.partyId ? (updatedParty as Party) : p))
+        );
+      }
+    }
+
+    // Also record a PAYMENT_IN audit record
+    const paymentAuditTxn: Transaction = {
+      id: 'txn-' + Date.now(),
+      businessId: business?.id || 'default',
+      transactionType: 'PAYMENT_IN',
+      referenceTransactionId: txn.id,
+      partyId: txn.partyId,
+      partyName: txn.partyName,
+      invoiceNumber: `PAY-${Date.now().toString().slice(-6)}`,
+      date: new Date().toISOString(),
+      subtotal: amountPaise,
+      discountAmount: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+      roundOffAmount: 0,
+      grandTotal: amountPaise,
+      paidAmount: amountPaise,
+      paymentMode,
+      status: 'PAID',
+      isVoided: 0,
+      voidReason: `Settlement for invoice ${txn.invoiceNumber || txn.id}`,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setTransactions((prev) => [paymentAuditTxn, ...prev]);
+
+    if (business?.id) {
+      try {
+        const changes: Record<string, unknown> = {
+          transactions: [updatedTxn, paymentAuditTxn],
+        };
+        if (updatedParty) changes.parties = [updatedParty];
+        await api.post('/sync/push', {
+          businessId: business.id,
+          changes,
+        });
+      } catch (err) {
+        console.warn('Settlement queued for sync:', err);
+      }
+    }
+  };
+
+  // Void/Cancel an invoice with stock restoration
+  const voidTransaction = async (transactionId: string, voidReason: string) => {
+    const txn = transactions.find((t) => t.id === transactionId);
+    if (!txn || txn.isVoided) return;
+
+    const updatedTxn: Transaction = {
+      ...txn,
+      isVoided: 1,
+      voidReason,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === transactionId ? updatedTxn : t))
+    );
+
+    // 1. Restore product inventory
+    const updatedProducts: Product[] = [];
+    if (txn.items && txn.items.length > 0) {
+      setProducts((prev) =>
+        prev.map((p) => {
+          const item = txn.items?.find((it) => it.productId === p.id || it.productName === p.name);
+          if (item) {
+            const restored = {
+              ...p,
+              stockQuantity: p.stockQuantity + item.quantity,
+              updatedAt: new Date().toISOString(),
+            };
+            updatedProducts.push(restored);
+            return restored;
+          }
+          return p;
+        })
+      );
+    }
+
+    // 2. Reverse customer balance if credit / unpaid
+    let updatedParty: Party | null = null;
+    const unpaidAmount = txn.grandTotal - (txn.paidAmount || 0);
+    if (txn.partyId && unpaidAmount > 0) {
+      const party = parties.find((p) => p.id === txn.partyId);
+      if (party) {
+        updatedParty = {
+          ...party,
+          balance: Math.max(0, party.balance - unpaidAmount),
+          updatedAt: new Date().toISOString(),
+        };
+        setParties((prev) =>
+          prev.map((p) => (p.id === txn.partyId ? (updatedParty as Party) : p))
+        );
+      }
+    }
+
+    if (business?.id) {
+      try {
+        const changes: Record<string, unknown> = {
+          transactions: [updatedTxn],
+        };
+        if (updatedProducts.length > 0) changes.products = updatedProducts;
+        if (updatedParty) changes.parties = [updatedParty];
+
+        await api.post('/sync/push', {
+          businessId: business.id,
+          changes,
+        });
+      } catch (err) {
+        console.warn('Void transaction queued for sync:', err);
+      }
+    }
+  };
+
+  // Record a shop expense
+  const addExpense = async (params: {
+    category: string;
+    amountPaise: number;
+    paymentMode: PaymentMode;
+    notes?: string;
+  }) => {
+    const id = 'txn-' + Date.now();
+    const expenseTxn: Transaction = {
+      id,
+      businessId: business?.id || 'default',
+      transactionType: 'EXPENSE',
+      invoiceNumber: `EXP-${Date.now().toString().slice(-6)}`,
+      date: new Date().toISOString(),
+      subtotal: params.amountPaise,
+      discountAmount: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+      roundOffAmount: 0,
+      grandTotal: params.amountPaise,
+      paidAmount: params.amountPaise,
+      paymentMode: params.paymentMode,
+      status: 'PAID',
+      isVoided: 0,
+      voidReason: params.notes ? `${params.category}: ${params.notes}` : params.category,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setTransactions((prev) => [expenseTxn, ...prev]);
+
+    if (business?.id) {
+      try {
+        await api.post('/sync/push', {
+          businessId: business.id,
+          changes: {
+            transactions: [expenseTxn],
+          },
+        });
+      } catch (err) {
+        console.warn('Expense queued for sync:', err);
+      }
+    }
+
+    return expenseTxn;
   };
 
   // Add a new transaction (Invoice / Bill)
@@ -570,6 +784,9 @@ export function useStoreData() {
     updateProduct,
     addParty,
     recordPayment,
+    settleInvoice,
+    voidTransaction,
+    addExpense,
     addTransaction,
     refresh: fetchServerData,
   };

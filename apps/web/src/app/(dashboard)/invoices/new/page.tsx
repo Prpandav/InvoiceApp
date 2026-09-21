@@ -12,6 +12,7 @@ import {
   UserPlus,
   CreditCard,
   CheckCircle2,
+  AlertCircle,
   Printer,
   Sparkles,
   ShoppingBag,
@@ -41,6 +42,8 @@ interface CartLineItem {
   unitPricePaise: number;
   taxRatePercent: number;
   discountPaise: number;
+  serialNumber?: string;
+  warrantyPeriod?: string;
 }
 
 export default function NewInvoicePage() {
@@ -50,10 +53,13 @@ export default function NewInvoicePage() {
   // Search & Cart State
   const [productSearch, setProductSearch] = useState('');
   const [cart, setCart] = useState<CartLineItem[]>([]);
+  const [expandedSerialIdxs, setExpandedSerialIdxs] = useState<number[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Invoice Settlement State
   const [selectedPartyId, setSelectedPartyId] = useState<string>('');
+  const [partySearchQuery, setPartySearchQuery] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [invoiceNumber] = useState(`INV-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`);
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
@@ -81,6 +87,44 @@ export default function NewInvoicePage() {
   const selectedParty = useMemo(() => {
     return parties.find((p) => p.id === selectedPartyId) || null;
   }, [parties, selectedPartyId]);
+
+  // Filtered parties for search combobox
+  const filteredParties = useMemo(() => {
+    const customerParties = parties.filter(
+      (p) => p.partyType === 'CUSTOMER' || p.partyType === 'BOTH'
+    );
+    if (!partySearchQuery.trim()) return customerParties;
+    const q = partySearchQuery.toLowerCase().trim();
+    return customerParties.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.phoneNumber && p.phoneNumber.includes(q)) ||
+        (p.gstin && p.gstin.toLowerCase().includes(q))
+    );
+  }, [parties, partySearchQuery]);
+
+  // Serial & warranty item helpers
+  const toggleExpandSerial = (idx: number) => {
+    setExpandedSerialIdxs((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+    );
+  };
+
+  const updateItemSerial = (idx: number, val: string) => {
+    setCart((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], serialNumber: val };
+      return copy;
+    });
+  };
+
+  const updateItemWarranty = (idx: number, val: string) => {
+    setCart((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], warrantyPeriod: val };
+      return copy;
+    });
+  };
 
   // Autocomplete products
   const searchResults = useMemo(() => {
@@ -226,6 +270,14 @@ export default function NewInvoicePage() {
 
   // Save invoice handler
   const handleSaveInvoice = async (openPrint: boolean) => {
+    setValidationError(null);
+
+    if (!selectedPartyId || !selectedParty) {
+      setValidationError('Customer is required. Please select or add a customer to generate this bill.');
+      alert('Customer Required: Please select or add a customer to generate this bill.');
+      return;
+    }
+
     if (cart.length === 0) {
       alert('Please add at least one item to the invoice.');
       return;
@@ -261,6 +313,8 @@ export default function NewInvoicePage() {
           productId: item.productId,
           productName: item.productName,
           hsnSacCode: item.hsnSacCode,
+          serialNumber: item.serialNumber?.trim() || null,
+          warrantyPeriod: item.warrantyPeriod?.trim() || null,
           quantity: item.quantity,
           unitPrice: item.unitPricePaise,
           discountAmount: item.discountPaise,
@@ -273,8 +327,8 @@ export default function NewInvoicePage() {
         {
           transactionType: 'SALE',
           invoiceNumber,
-          partyId: selectedParty?.id || null,
-          partyName: selectedParty?.name || 'Cash / Walk-in Customer',
+          partyId: selectedParty.id,
+          partyName: selectedParty.name,
           placeOfSupplyStateCode: customerState,
           date: new Date(invoiceDate).toISOString(),
           subtotal: totals.subtotalPaise,
@@ -310,6 +364,9 @@ export default function NewInvoicePage() {
   const handleResetForNext = () => {
     setCart([]);
     setSelectedPartyId('');
+    setPartySearchQuery('');
+    setValidationError(null);
+    setExpandedSerialIdxs([]);
     setDiscountRupees('0');
     setSuccessBanner(false);
     setSavedInvoice(null);
@@ -331,6 +388,8 @@ export default function NewInvoicePage() {
     });
 
     setSelectedPartyId(created.id);
+    setPartySearchQuery('');
+    setValidationError(null);
     setIsAddPartyOpen(false);
     setNewPartyName('');
     setNewPartyPhone('');
@@ -498,6 +557,34 @@ export default function NewInvoicePage() {
                               <span className="text-[10px] font-mono text-slate-400 font-normal">
                                 HSN: {item.hsnSacCode} | {item.taxRatePercent}% GST
                               </span>
+                              <div className="mt-1">
+                                {expandedSerialIdxs.includes(idx) || item.serialNumber || item.warrantyPeriod ? (
+                                  <div className="flex items-center gap-1.5 pt-0.5">
+                                    <input
+                                      type="text"
+                                      placeholder="Serial / IMEI"
+                                      value={item.serialNumber || ''}
+                                      onChange={(e) => updateItemSerial(idx, e.target.value)}
+                                      className="h-5 px-1.5 text-[10px] rounded border border-slate-200 bg-white w-24 font-mono text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
+                                    />
+                                    <input
+                                      type="text"
+                                      placeholder="Warranty"
+                                      value={item.warrantyPeriod || ''}
+                                      onChange={(e) => updateItemWarranty(idx, e.target.value)}
+                                      className="h-5 px-1.5 text-[10px] rounded border border-slate-200 bg-white w-20 text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
+                                    />
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleExpandSerial(idx)}
+                                    className="text-[10px] text-blue-600 hover:underline font-medium"
+                                  >
+                                    + Serial / Warranty
+                                  </button>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-2 text-center font-mono font-medium text-slate-600">
                               {formatRupees(item.unitPricePaise)}
@@ -583,32 +670,144 @@ export default function NewInvoicePage() {
             </CardHeader>
 
             <CardContent className="p-5 space-y-4 text-xs">
-              {/* Customer Selector */}
+              {/* Customer Selector (MANDATORY) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-semibold text-slate-700">Customer (Party)</label>
+                  <label className="font-bold text-slate-800 flex items-center gap-1">
+                    <span>Customer / Billed To</span>
+                    <span className="text-amber-600 text-[11px] font-bold">* Required</span>
+                  </label>
                   <button
-                    onClick={() => setIsAddPartyOpen(true)}
+                    type="button"
+                    onClick={() => {
+                      setNewPartyName('');
+                      setNewPartyPhone('');
+                      setNewPartyGstin('');
+                      setIsAddPartyOpen(true);
+                    }}
                     className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
                   >
                     <UserPlus className="w-3 h-3" />
                     <span>+ New Customer</span>
                   </button>
                 </div>
-                <select
-                  value={selectedPartyId}
-                  onChange={(e) => setSelectedPartyId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-medium"
-                >
-                  <option value="">Walk-in / Cash Customer</option>
-                  {parties
-                    .filter((p) => p.partyType === 'CUSTOMER' || p.partyType === 'BOTH')
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} {p.phoneNumber ? `(${p.phoneNumber})` : ''} - Udhar: {formatRupees(p.balance)}
-                      </option>
-                    ))}
-                </select>
+
+                {validationError && (
+                  <div className="mb-2 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                    <span>{validationError}</span>
+                  </div>
+                )}
+
+                {selectedParty ? (
+                  <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0 mr-2">
+                      <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0">
+                        {selectedParty.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate text-xs">
+                          {selectedParty.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate flex items-center gap-2 mt-0.5">
+                          {selectedParty.phoneNumber && <span>📞 {selectedParty.phoneNumber}</span>}
+                          {selectedParty.gstin && <span>GST: {selectedParty.gstin}</span>}
+                          <span
+                            className={
+                              selectedParty.balance > 0
+                                ? 'text-rose-600 font-bold'
+                                : 'text-slate-400 font-medium'
+                            }
+                          >
+                            Udhar: {formatRupees(selectedParty.balance)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPartyId('');
+                        setPartySearchQuery('');
+                      }}
+                      className="px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-white border border-blue-200 rounded-lg hover:bg-blue-100/50 shadow-2xs shrink-0 transition-colors"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className={`p-2.5 rounded-xl border ${
+                      validationError
+                        ? 'border-rose-300 bg-rose-50/40'
+                        : 'border-amber-300 bg-amber-50/40'
+                    } space-y-2`}
+                  >
+                    <div className="relative">
+                      <div className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                        <Search className="w-3.5 h-3.5" />
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Search customer by name, phone..."
+                        value={partySearchQuery}
+                        onChange={(e) => {
+                          setPartySearchQuery(e.target.value);
+                          setValidationError(null);
+                        }}
+                        className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                      {filteredParties.length === 0 ? (
+                        <div className="p-3 text-center text-slate-400 text-[11px]">
+                          <p>No customer found</p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPartyName(partySearchQuery);
+                              setIsAddPartyOpen(true);
+                            }}
+                            className="mt-1 text-blue-600 font-bold hover:underline inline-flex items-center gap-1"
+                          >
+                            <UserPlus className="w-3 h-3" />
+                            <span>Create &quot;{partySearchQuery || 'Customer'}&quot;</span>
+                          </button>
+                        </div>
+                      ) : (
+                        filteredParties.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPartyId(p.id);
+                              setPartySearchQuery('');
+                              setValidationError(null);
+                            }}
+                            className="w-full px-2.5 py-1.5 text-left hover:bg-blue-50 transition-colors flex items-center justify-between"
+                          >
+                            <div className="truncate">
+                              <span className="font-bold text-slate-900 text-xs">{p.name}</span>
+                              {p.phoneNumber && (
+                                <span className="text-[10px] text-slate-500 ml-1.5 font-mono">
+                                  ({p.phoneNumber})
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`text-[10px] font-mono shrink-0 ml-2 ${
+                                p.balance > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'
+                              }`}
+                            >
+                              Udhar: {formatRupees(p.balance)}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Bill Date */}

@@ -24,6 +24,7 @@ import {
   formatRupees,
   formatDisplayDate,
   PartyType,
+  PaymentMode,
 } from '@invoice/shared';
 
 export default function PartiesPage() {
@@ -38,6 +39,7 @@ export default function PartiesPage() {
   const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
   const [paymentType, setPaymentType] = useState<'PAYMENT_IN' | 'PAYMENT_OUT'>('PAYMENT_IN');
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
   const [paymentAmountRupees, setPaymentAmountRupees] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
 
@@ -131,10 +133,11 @@ export default function PartiesPage() {
     if (isNaN(num) || num <= 0) return;
 
     const amountPaise = Math.round(num * 100);
-    await recordPayment(selectedParty.id, amountPaise, paymentType, paymentNotes);
+    await recordPayment(selectedParty.id, amountPaise, paymentType, paymentMode, paymentNotes);
     setIsRecordPaymentOpen(false);
     setPaymentAmountRupees('');
     setPaymentNotes('');
+    setPaymentMode('CASH');
   };
 
   // WhatsApp Reminder Link
@@ -636,6 +639,26 @@ export default function PartiesPage() {
             autoFocus
             required
           />
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
+            <div className="grid grid-cols-3 gap-2">
+              {(['CASH', 'UPI', 'BANK_TRANSFER'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setPaymentMode(mode)}
+                  className={`py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                    paymentMode === mode
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <Input
             label="Payment Notes / Reference"

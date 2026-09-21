@@ -15,6 +15,7 @@ import {
   LogOut,
   Building2,
   Sparkles,
+  Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -31,6 +32,7 @@ const navItems: NavItem[] = [
   { label: 'Invoices', href: '/invoices', icon: Receipt },
   { label: 'Inventory', href: '/inventory', icon: Package },
   { label: 'Khata / Contacts', href: '/parties', icon: Users },
+  { label: 'Expenses', href: '/expenses', icon: Wallet },
   { label: 'Reports', href: '/reports', icon: BarChart3 },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];

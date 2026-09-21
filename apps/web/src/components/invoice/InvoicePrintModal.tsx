@@ -14,6 +14,7 @@ import {
   formatRupees,
   formatDisplayDate,
   Transaction,
+  TransactionItem,
   BusinessProfile,
 } from '@invoice/shared';
 
@@ -49,6 +50,25 @@ export function InvoicePrintModal({
 
   const totalTaxPaise =
     (invoice.cgstAmount || 0) + (invoice.sgstAmount || 0) + (invoice.igstAmount || 0);
+
+  const invoiceItems: TransactionItem[] =
+    invoice.items && invoice.items.length > 0
+      ? invoice.items
+      : [
+          {
+            id: 'it-default',
+            transactionId: invoice.id,
+            productName: 'General Store Merchandise',
+            hsnSacCode: '1001',
+            serialNumber: null,
+            warrantyPeriod: null,
+            quantity: 1,
+            unitPrice: invoice.subtotal,
+            discountAmount: 0,
+            taxAmount: totalTaxPaise,
+            total: invoice.grandTotal,
+          },
+        ];
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -115,7 +135,7 @@ export function InvoicePrintModal({
             /* ========================================================
                A4 TAX INVOICE FORMAT (Rule 46 CGST Compliant)
                ======================================================== */
-            <div className="w-full max-w-[800px] bg-white border border-slate-300 p-8 shadow-sm print:border-none print:shadow-none print:p-0 text-slate-900 text-xs">
+            <div className="w-full max-w-200 bg-white border border-slate-300 p-8 shadow-sm print:border-none print:shadow-none print:p-0 text-slate-900 text-xs">
               {/* Document Title & Badge */}
               <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4">
                 <div>
@@ -189,24 +209,18 @@ export function InvoicePrintModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {(invoice.items && invoice.items.length > 0
-                      ? invoice.items
-                      : [
-                          {
-                            id: 'it-default',
-                            productName: 'General Store Merchandise',
-                            hsnSacCode: '1001',
-                            quantity: 1,
-                            unitPrice: invoice.subtotal,
-                            discountAmount: 0,
-                            taxAmount: totalTaxPaise,
-                            total: invoice.grandTotal,
-                          },
-                        ]
-                    ).map((it, idx) => (
+                    {invoiceItems.map((it, idx) => (
                       <tr key={idx} className="hover:bg-slate-50/50">
                         <td className="py-2 px-2 text-center font-mono text-slate-400">{idx + 1}</td>
-                        <td className="py-2 px-3 font-bold text-slate-900">{it.productName}</td>
+                        <td className="py-2 px-3">
+                          <div className="font-bold text-slate-900">{it.productName}</div>
+                          {(it.serialNumber || it.warrantyPeriod) && (
+                            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-2 mt-0.5">
+                              {it.serialNumber && <span>SN/IMEI: {it.serialNumber}</span>}
+                              {it.warrantyPeriod && <span>War: {it.warrantyPeriod}</span>}
+                            </div>
+                          )}
+                        </td>
                         <td className="py-2 px-2 text-center font-mono text-slate-500 text-[11px]">
                           {it.hsnSacCode || '-'}
                         </td>
@@ -309,7 +323,7 @@ export function InvoicePrintModal({
             /* ========================================================
                58mm THERMAL POS RECEIPT FORMAT
                ======================================================== */
-            <div className="w-[300px] bg-white border border-slate-300 p-4 shadow-sm font-mono text-[11px] text-slate-900 print:border-none print:shadow-none print:p-0">
+            <div className="w-75 bg-white border border-slate-300 p-4 shadow-sm font-mono text-[11px] text-slate-900 print:border-none print:shadow-none print:p-0">
               <div className="text-center pb-2 border-b border-dashed border-slate-400 space-y-0.5">
                 <div className="text-sm font-black uppercase">
                   {business?.businessName || 'InvoiceApp POS'}
@@ -330,20 +344,15 @@ export function InvoicePrintModal({
 
               {/* Items List */}
               <div className="py-2 border-b border-dashed border-slate-400 space-y-1">
-                {(invoice.items && invoice.items.length > 0
-                  ? invoice.items
-                  : [
-                      {
-                        id: 'def',
-                        productName: 'Store Items',
-                        quantity: 1,
-                        unitPrice: invoice.subtotal,
-                        total: invoice.grandTotal,
-                      },
-                    ]
-                ).map((item, i) => (
+                {invoiceItems.map((item, i) => (
                   <div key={i}>
                     <div className="font-bold truncate">{item.productName}</div>
+                    {(item.serialNumber || item.warrantyPeriod) && (
+                      <div className="text-[9px] text-slate-500 font-mono">
+                        {item.serialNumber && `SN: ${item.serialNumber} `}
+                        {item.warrantyPeriod && `War: ${item.warrantyPeriod}`}
+                      </div>
+                    )}
                     <div className="flex justify-between text-slate-600 text-[10px]">
                       <span>{item.quantity} x {formatRupees(item.unitPrice)}</span>
                       <span className="font-bold text-slate-900">{formatRupees(item.total)}</span>
