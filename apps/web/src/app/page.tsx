@@ -1,27 +1,32 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import { Loader2 } from 'lucide-react';
+import React from 'react';
+import { LandingNavbar } from '@/components/landing/LandingNavbar';
+import { HeroSection } from '@/components/landing/HeroSection';
+import { InteractiveShowcase } from '@/components/landing/InteractiveShowcase';
+import { FeaturesGrid } from '@/components/landing/FeaturesGrid';
+import { DualPrintSection } from '@/components/landing/DualPrintSection';
+import { HowItWorks } from '@/components/landing/HowItWorks';
+import { MobileCompanionSection } from '@/components/landing/MobileCompanionSection';
+import { FaqSection } from '@/components/landing/FaqSection';
+import { LandingCta } from '@/components/landing/LandingCta';
+import { LandingFooter } from '@/components/landing/LandingFooter';
 
 export default function RootPage() {
-  const { isAuthenticated, isLoading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isLoading) {
-      if (isAuthenticated) {
-        router.replace('/dashboard');
-      } else {
-        router.replace('/login');
-      }
-    }
-  }, [isAuthenticated, isLoading, router]);
-
   return (
-    <div className="h-screen w-screen flex items-center justify-center bg-slate-50">
-      <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+    <div className="min-h-screen flex flex-col bg-white text-slate-900 selection:bg-blue-600 selection:text-white">
+      <LandingNavbar />
+      <main className="flex-1">
+        <HeroSection />
+        <InteractiveShowcase />
+        <FeaturesGrid />
+        <DualPrintSection />
+        <HowItWorks />
+        <MobileCompanionSection />
+        <FaqSection />
+        <LandingCta />
+      </main>
+      <LandingFooter />
     </div>
   );
 }
