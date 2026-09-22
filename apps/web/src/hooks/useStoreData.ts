@@ -9,6 +9,7 @@ import {
   Transaction,
   TransactionItem,
   PaymentMode,
+  SettlementRecord,
 } from '@invoice/shared';
 
 // Initial realistic seed data for fresh accounts
@@ -505,11 +506,18 @@ export function useStoreData() {
     const newPaidAmount = Math.min(txn.grandTotal, (txn.paidAmount || 0) + amountPaise);
     const newStatus = newPaidAmount >= txn.grandTotal ? 'PAID' : 'PARTIAL';
 
+    const newSettlement: SettlementRecord = {
+      amount: amountPaise,
+      paymentMode,
+      date: new Date().toISOString(),
+    };
+
     const updatedTxn: Transaction = {
       ...txn,
       paidAmount: newPaidAmount,
       status: newStatus,
       paymentMode,
+      settlements: [...(txn.settlements || []), newSettlement],
       updatedAt: new Date().toISOString(),
     };
 
@@ -532,37 +540,10 @@ export function useStoreData() {
       }
     }
 
-    // Also record a PAYMENT_IN audit record
-    const paymentAuditTxn: Transaction = {
-      id: 'txn-' + Date.now(),
-      businessId: business?.id || 'default',
-      transactionType: 'PAYMENT_IN',
-      referenceTransactionId: txn.id,
-      partyId: txn.partyId,
-      partyName: txn.partyName,
-      invoiceNumber: `PAY-${Date.now().toString().slice(-6)}`,
-      date: new Date().toISOString(),
-      subtotal: amountPaise,
-      discountAmount: 0,
-      cgstAmount: 0,
-      sgstAmount: 0,
-      igstAmount: 0,
-      roundOffAmount: 0,
-      grandTotal: amountPaise,
-      paidAmount: amountPaise,
-      paymentMode,
-      status: 'PAID',
-      isVoided: 0,
-      voidReason: `Settlement for invoice ${txn.invoiceNumber || txn.id}`,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setTransactions((prev) => [paymentAuditTxn, ...prev]);
-
     if (business?.id) {
       try {
         const changes: Record<string, unknown> = {
-          transactions: [updatedTxn, paymentAuditTxn],
+          transactions: [updatedTxn],
         };
         if (updatedParty) changes.parties = [updatedParty];
         await api.post('/sync/push', {

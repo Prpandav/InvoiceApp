@@ -45,10 +45,23 @@ export default function DashboardPage() {
     .filter((p) => p.partyType === 'CUSTOMER' && p.balance > 0)
     .reduce((sum, p) => sum + p.balance, 0);
 
-  const cashInHandPaise = transactions
-    .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CASH')
-    .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CASH' && !t.isVoided)
-    .reduce((sum, t) => sum + (t.paidAmount || 0), 0);
+
+  const cashInHandPaise =
+    transactions
+      .filter((t) => t.date.startsWith(today) && t.paymentMode === 'CASH' && !t.isVoided)
+      .reduce((sum, t) => {
+        const otherDaySettlements = (t.settlements || [])
+          .filter((s) => !s.date.startsWith(today))
+          .reduce((acc, s) => acc + s.amount, 0);
+        return sum + Math.max(0, (t.paidAmount || 0) - otherDaySettlements);
+      }, 0) +
+    transactions.reduce((sum, t) => {
+      if (t.isVoided || t.date.startsWith(today)) return sum;
+      const todayCashSettlements = (t.settlements || [])
+        .filter((s) => s.date.startsWith(today) && s.paymentMode === 'CASH')
+        .reduce((acc, s) => acc + s.amount, 0);
+      return sum + todayCashSettlements;
+    }, 0);
 
   const todayExpensesPaise = transactions
     .filter((t) => t.transactionType === 'EXPENSE' && t.date.startsWith(today) && !t.isVoided)

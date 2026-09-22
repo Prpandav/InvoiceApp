@@ -305,8 +305,31 @@ export function InvoicePrintModal({
                   </div>
                   <div className="flex justify-between text-[11px] text-emerald-700 font-bold">
                     <span>Amount Received:</span>
+                    <span>Total Paid:</span>
                     <span className="font-mono">{formatRupees(invoice.paidAmount || 0)}</span>
                   </div>
+                  {invoice.grandTotal - (invoice.paidAmount || 0) > 0 ? (
+                    <div className="flex justify-between text-[11px] text-rose-700 font-bold">
+                      <span>Balance Due (Udhar):</span>
+                      <span className="font-mono">{formatRupees(invoice.grandTotal - (invoice.paidAmount || 0))}</span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-[10px] text-emerald-700 font-semibold">
+                      <span>Payment Status:</span>
+                      <span>FULLY SETTLED</span>
+                    </div>
+                  )}
+                  {invoice.settlements && invoice.settlements.length > 0 && (
+                    <div className="pt-1.5 border-t border-slate-100 text-[10px] text-slate-500 space-y-0.5">
+                      <span className="font-bold text-slate-600 block">Settlement History:</span>
+                      {invoice.settlements.map((s, idx) => (
+                        <div key={idx} className="flex justify-between">
+                          <span>Inst. #{idx + 1} ({s.paymentMode}) - {formatDisplayDate(s.date)}</span>
+                          <span className="font-mono text-emerald-600 font-bold">+{formatRupees(s.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -379,6 +402,28 @@ export function InvoicePrintModal({
                   <span>PAID:</span>
                   <span>{formatRupees(invoice.paidAmount || 0)}</span>
                 </div>
+                {invoice.grandTotal - (invoice.paidAmount || 0) > 0 ? (
+                  <div className="flex justify-between text-rose-700 font-bold">
+                    <span>BALANCE DUE:</span>
+                    <span>{formatRupees(invoice.grandTotal - (invoice.paidAmount || 0))}</span>
+                  </div>
+                ) : (
+                  <div className="flex justify-between text-slate-500 text-[10px]">
+                    <span>STATUS:</span>
+                    <span className="font-bold text-emerald-700">FULLY SETTLED</span>
+                  </div>
+                )}
+                {invoice.settlements && invoice.settlements.length > 0 && (
+                  <div className="pt-1 border-t border-dashed border-slate-300 text-[9px] text-slate-500 space-y-0.5">
+                    <div className="font-bold">Settlements:</div>
+                    {invoice.settlements.map((s, idx) => (
+                      <div key={idx} className="flex justify-between">
+                        <span>#{idx + 1} ({s.paymentMode}):</span>
+                        <span className="font-mono font-bold text-emerald-600">+{formatRupees(s.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="text-center pt-3 pb-1 text-[10px] space-y-1">

@@ -63,8 +63,11 @@ export default function InvoicesPage() {
   const [isSettling, setIsSettling] = useState(false);
 
   // Filtered transactions
+  // Filtered transactions (Strictly Sales Invoices - no separate PAY- or EXP- entries)
   const filteredTransactions = useMemo(() => {
     return transactions.filter((t) => {
+      if (t.transactionType !== 'SALE') return false;
+
       const matchesStatus =
         statusFilter === 'ALL'
           ? true
@@ -173,11 +176,17 @@ export default function InvoicesPage() {
       setSelectedInvoice((prev) => {
         if (!prev) return null;
         const newPaid = (prev.paidAmount || 0) + amountPaise;
+        const newSettlement = {
+          amount: amountPaise,
+          paymentMode: settlePaymentMode,
+          date: new Date().toISOString(),
+        };
         return {
           ...prev,
           paidAmount: newPaid,
           status: newPaid >= prev.grandTotal ? 'PAID' : 'PARTIAL',
           paymentMode: settlePaymentMode,
+          settlements: [...(prev.settlements || []), newSettlement],
         };
       });
       setIsSettleModalOpen(false);
@@ -597,6 +606,80 @@ export default function InvoicesPage() {
                 <span className="text-emerald-400 font-mono font-bold">
                   {formatRupees(selectedInvoice.paidAmount || 0)}
                 </span>
+              </div>
+              <div className="flex justify-between text-slate-400 text-[11px]">
+                <span>Balance Due:</span>
+                <span className={`font-mono font-bold ${selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0) > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  {formatRupees(Math.max(0, selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0)))}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment & Installment Timeline */}
+            <div>
+              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
+                <span>Payment & Udhar History</span>
+                <Badge
+                  variant={
+                    selectedInvoice.status === 'PAID'
+                      ? 'success'
+                      : selectedInvoice.status === 'PARTIAL'
+                      ? 'warning'
+                      : 'danger'
+                  }
+                >
+                  {selectedInvoice.status}
+                </Badge>
+              </h4>
+              <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/70 space-y-2 text-xs">
+                <div className="flex justify-between items-center text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
+                    <div>
+                      <span className="font-semibold text-slate-900">Initial Advance / Counter</span>
+                      <span className="text-[10px] text-slate-400 block">{formatDisplayDate(selectedInvoice.date)}</span>
+                    </div>
+                  </div>
+                  <span className="font-mono font-bold text-slate-900">
+                    {formatRupees(
+                      Math.max(
+                        0,
+                        (selectedInvoice.paidAmount || 0) -
+                          (selectedInvoice.settlements || []).reduce((sum, s) => sum + s.amount, 0)
+                      )
+                    )}
+                  </span>
+                </div>
+
+                {selectedInvoice.settlements && selectedInvoice.settlements.length > 0 && (
+                  selectedInvoice.settlements.map((s, idx) => (
+                    <div key={idx} className="flex justify-between items-center text-slate-600 pt-2 border-t border-slate-200/60">
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                        <div>
+                          <span className="font-semibold text-emerald-900">Settlement #{idx + 1} ({s.paymentMode})</span>
+                          <span className="text-[10px] text-slate-400 block">{formatDisplayDate(s.date)}</span>
+                        </div>
+                      </div>
+                      <span className="font-mono font-bold text-emerald-600">
+                        +{formatRupees(s.amount)}
+                      </span>
+                    </div>
+                  ))
+                )}
+
+                <div className="pt-2 border-t border-slate-200 flex justify-between font-bold">
+                  <span className="text-slate-700">Remaining Balance Due:</span>
+                  <span
+                    className={`font-mono ${
+                      selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0) > 0
+                        ? 'text-rose-600'
+                        : 'text-emerald-600'
+                    }`}
+                  >
+                    {formatRupees(Math.max(0, selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0)))}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

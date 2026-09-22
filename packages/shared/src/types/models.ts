@@ -86,6 +86,12 @@ export interface TransactionItem {
   isSynced?: number;
 }
 
+export interface SettlementRecord {
+  amount: number; // in paise
+  paymentMode: PaymentMode;
+  date: string;
+}
+
 export interface Transaction {
   id: string;
   businessId: string;
@@ -108,6 +114,7 @@ export interface Transaction {
   status: TransactionStatus;
   isVoided: number;
   voidReason?: string | null;
+  settlements?: SettlementRecord[];
   idempotencyKey?: string | null;
   items?: TransactionItem[];
   updatedAt?: string;
