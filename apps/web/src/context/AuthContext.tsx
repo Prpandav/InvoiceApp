@@ -132,7 +132,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('invoice_app_token');
     localStorage.removeItem('invoice_app_user');
     localStorage.removeItem('invoice_app_business');
-    window.location.href = '/'; // Redirect to landing page after logout
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('invoice_store_') || k.startsWith('invoice_app_'))) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
+    window.location.href = '/login';
   };
 
   return (
