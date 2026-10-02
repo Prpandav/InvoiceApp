@@ -1,0 +1,11 @@
+# Vercel deployment ignore for InvoiceApp Web
+apps/mobile
+apps/server
+.expo
+android
+ios
+*.apk
+*.aab
+*.sqlite
+*.sqlite3
+*.db
