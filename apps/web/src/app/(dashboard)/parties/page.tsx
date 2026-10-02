@@ -48,7 +48,7 @@ export default function PartiesPage() {
   const [newPhone, setNewPhone] = useState('');
   const [newGstin, setNewGstin] = useState('');
   const [newAddress, setNewAddress] = useState('');
-  const newStateCode = '24';
+  const newStateCode = business?.stateCode || '24';
   const [newPartyType, setNewPartyType] = useState<PartyType>('CUSTOMER');
   const [isSavingParty, setIsSavingParty] = useState(false);
   const [partyError, setPartyError] = useState('');

@@ -597,7 +597,7 @@ export default function NewInvoicePage() {
                                 >
                                   <Minus className="w-3 h-3" />
                                 </button>
-                                <span className="w-8 text-center font-bold font-mono text-xs">
+                                <span className="w-8 text-center font-bold font-mono text-xs text-slate-900 select-none">
                                   {item.quantity}
                                 </span>
                                 <button

@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('invoice_app_token');
     localStorage.removeItem('invoice_app_user');
     localStorage.removeItem('invoice_app_business');
-    window.location.href = '/login';
+    window.location.href = '/'; // Redirect to landing page after logout
   };
 
   return (

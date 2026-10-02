@@ -311,17 +311,6 @@ export default function InvoicesPage() {
                           </span>
                         </td>
                         <td className="px-6 py-3.5">
-                          <Badge
-                            variant={
-                              t.status === 'PAID'
-                                ? 'success'
-                                : t.status === 'PARTIAL'
-                                ? 'warning'
-                                : 'danger'
-                            }
-                          >
-                            {t.status}
-                          </Badge>
                           {t.isVoided ? (
                             <Badge variant="danger">VOIDED</Badge>
                           ) : (
@@ -459,17 +448,6 @@ export default function InvoicesPage() {
                   Payment Status
                 </span>
                 <div className="mt-1">
-                  <Badge
-                    variant={
-                      selectedInvoice.status === 'PAID'
-                        ? 'success'
-                        : selectedInvoice.status === 'PARTIAL'
-                        ? 'warning'
-                        : 'danger'
-                    }
-                  >
-                    {selectedInvoice.status}
-                  </Badge>
                   {selectedInvoice.isVoided ? (
                     <Badge variant="danger">VOIDED</Badge>
                   ) : (

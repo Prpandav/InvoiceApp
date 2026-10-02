@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Building2, Save, CheckCircle2 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -23,6 +23,22 @@ export default function SettingsPage() {
   const [bankAccountNo, setBankAccountNo] = useState(business?.bankAccountNo || '');
   const [bankIfsc, setBankIfsc] = useState(business?.bankIfsc || '');
   const [invoiceFooterNote, setInvoiceFooterNote] = useState(business?.invoiceFooterNote || '');
+
+  useEffect(() => {
+    if (business) {
+      setBusinessName(business.businessName || '');
+      setPhone(business.phone || '');
+      setEmail(business.email || '');
+      setGstin(business.gstin || '');
+      setStateCode(business.stateCode || '24');
+      setAddress(business.address || '');
+      setUpiId(business.upiId || '');
+      setBankName(business.bankName || '');
+      setBankAccountNo(business.bankAccountNo || '');
+      setBankIfsc(business.bankIfsc || '');
+      setInvoiceFooterNote(business.invoiceFooterNote || '');
+    }
+  }, [business]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);

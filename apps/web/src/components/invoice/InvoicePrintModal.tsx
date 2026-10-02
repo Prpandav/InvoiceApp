@@ -224,7 +224,7 @@ export function InvoicePrintModal({
                         <td className="py-2 px-2 text-center font-mono text-slate-500 text-[11px]">
                           {it.hsnSacCode || '-'}
                         </td>
-                        <td className="py-2 px-2 text-center font-bold">{it.quantity}</td>
+                        <td className="py-2 px-2 text-center font-bold text-slate-800">{it.quantity}</td>
                         <td className="py-2 px-3 text-right font-mono text-slate-600">
                           {formatRupees(it.unitPrice)}
                         </td>

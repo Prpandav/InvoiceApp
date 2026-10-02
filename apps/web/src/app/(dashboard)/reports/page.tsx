@@ -24,25 +24,27 @@ export default function ReportsPage() {
 
   const [isZReportOpen, setIsZReportOpen] = useState(false);
 
-  // Financial aggregates
-  const totalSalesPaise = transactions
-    .filter((t) => t.transactionType === 'SALE')
-    .reduce((sum, t) => sum + t.grandTotal, 0);
+  // Financial aggregates (Strictly active non-voided sales)
+  const activeSales = transactions.filter(
+    (t) => t.transactionType === 'SALE' && !t.isVoided
+  );
 
-  const totalCgstPaise = transactions.reduce((sum, t) => sum + (t.cgstAmount || 0), 0);
-  const totalSgstPaise = transactions.reduce((sum, t) => sum + (t.sgstAmount || 0), 0);
-  const totalIgstPaise = transactions.reduce((sum, t) => sum + (t.igstAmount || 0), 0);
+  const totalSalesPaise = activeSales.reduce((sum, t) => sum + t.grandTotal, 0);
+
+  const totalCgstPaise = activeSales.reduce((sum, t) => sum + (t.cgstAmount || 0), 0);
+  const totalSgstPaise = activeSales.reduce((sum, t) => sum + (t.sgstAmount || 0), 0);
+  const totalIgstPaise = activeSales.reduce((sum, t) => sum + (t.igstAmount || 0), 0);
   const totalGstPaise = totalCgstPaise + totalSgstPaise + totalIgstPaise;
 
-  const cashSalesPaise = transactions
+  const cashSalesPaise = activeSales
     .filter((t) => t.paymentMode === 'CASH')
     .reduce((sum, t) => sum + t.grandTotal, 0);
 
-  const upiSalesPaise = transactions
+  const upiSalesPaise = activeSales
     .filter((t) => t.paymentMode === 'UPI')
     .reduce((sum, t) => sum + t.grandTotal, 0);
 
-  const creditSalesPaise = transactions
+  const creditSalesPaise = activeSales
     .filter((t) => t.paymentMode === 'CREDIT')
     .reduce((sum, t) => sum + t.grandTotal, 0);
 
@@ -64,9 +66,7 @@ export default function ReportsPage() {
       'Cess Amount',
     ];
 
-    const rows = transactions
-      .filter((t) => t.transactionType === 'SALE')
-      .map((t) => [
+    const rows = activeSales.map((t) => [
         'URP', // Unregistered Person or party GSTIN
         `"${t.partyName || 'Consumer'}"`,
         t.invoiceNumber || t.id,

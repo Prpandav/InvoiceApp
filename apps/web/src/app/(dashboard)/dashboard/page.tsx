@@ -469,8 +469,8 @@ export default function DashboardPage() {
                   ).map((it, idx) => (
                     <tr key={idx}>
                       <td className="py-2 px-3 font-semibold text-slate-800">{it.productName}</td>
-                      <td className="py-2 px-3 text-center font-bold">{it.quantity}</td>
-                      <td className="py-2 px-3 text-right">{formatRupees(it.unitPrice)}</td>
+                      <td className="py-2 px-3 text-center font-bold text-slate-800">{it.quantity}</td>
+                      <td className="py-2 px-3 text-right text-slate-700 font-mono">{formatRupees(it.unitPrice)}</td>
                       <td className="py-2 px-3 text-right text-slate-500">{formatRupees(it.taxAmount)}</td>
                       <td className="py-2 px-3 text-right font-bold text-slate-900">{formatRupees(it.total)}</td>
                     </tr>
