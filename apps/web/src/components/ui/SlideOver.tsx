@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  acquireScrollLock,
+  getFocusableElements,
+  isTopOverlay,
+  registerEscapeHandler,
+} from '@/lib/overlayStack';
 
-interface SlideOverProps {
+export interface SlideOverProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -12,6 +19,8 @@ interface SlideOverProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: 'md' | 'lg' | 'xl' | '2xl';
+  closeOnBackdropClick?: boolean;
+  closeOnEsc?: boolean;
 }
 
 const widthMap = {
@@ -29,68 +38,137 @@ export function SlideOver({
   children,
   footer,
   width = 'lg',
+  closeOnBackdropClick = true,
+  closeOnEsc = true,
 }: SlideOverProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const overlayIdRef = useRef<symbol | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const previousActiveRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = 'unset';
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+
+    if (!overlayIdRef.current) {
+      overlayIdRef.current = Symbol('slideover');
     }
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
+    const overlayId = overlayIdRef.current;
+
+    previousActiveRef.current = document.activeElement as HTMLElement | null;
+    const releaseScroll = acquireScrollLock();
+    const unregisterEsc = closeOnEsc
+      ? registerEscapeHandler(overlayId, () => onCloseRef.current())
+      : () => {};
+
+    const rafId = window.requestAnimationFrame(() => {
+      const container = panelRef.current;
+      if (!container) return;
+      if (container.contains(document.activeElement)) return;
+      const focusables = getFocusableElements(container);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      } else {
+        container.focus();
+      }
+    });
+
+    const handleTabTrap = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !isTopOverlay(overlayId)) return;
+      const container = panelRef.current;
+      if (!container) return;
+      const focusables = getFocusableElements(container);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-  }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+    window.addEventListener('keydown', handleTabTrap);
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', handleTabTrap);
+      unregisterEsc();
+      releaseScroll();
+      if (previousActiveRef.current && typeof previousActiveRef.current.focus === 'function') {
+        previousActiveRef.current.focus();
+      }
+    };
+  }, [isOpen, closeOnEsc]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-hidden print:hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
-        onClick={onClose}
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs animate-in fade-in"
+        aria-hidden="true"
+        onClick={closeOnBackdropClick ? onClose : undefined}
       />
 
-      <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
+      <div className="fixed inset-y-0 right-0 flex max-w-full sm:pl-10">
         <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          tabIndex={-1}
           className={cn(
-            'w-screen bg-white shadow-2xl border-l border-slate-200/80 flex flex-col transform transition-transform animate-in slide-in-from-right duration-200',
+            'w-full max-w-[100vw] bg-white shadow-2xl border-l border-slate-200/80 flex flex-col animate-in slide-in-from-right focus:outline-hidden',
             widthMap[width]
           )}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 bg-slate-50/50 shrink-0">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">{title}</h3>
+          <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-slate-100 bg-slate-50/60 shrink-0">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-base font-bold text-slate-900 leading-snug">
+                {title}
+              </h2>
               {description && (
-                <p className="text-xs text-slate-500 mt-0.5">{description}</p>
+                <p id={descriptionId} className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  {description}
+                </p>
               )}
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+              aria-label="Close panel"
+              className="p-2 -mr-1 -mt-0.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors shrink-0 cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
           {/* Body */}
-          <div className="p-6 overflow-y-auto flex-1 space-y-4">{children}</div>
+          <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">{children}</div>
 
-          {/* Sticky Footer */}
+          {/* Sticky Wrapping Footer */}
           {footer && (
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-3 shrink-0">
+            <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
               {footer}
             </div>
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
-

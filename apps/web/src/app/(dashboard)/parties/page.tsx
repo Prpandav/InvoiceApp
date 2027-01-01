@@ -18,8 +18,12 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/components/ui/Toast';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
+import { downloadCsv } from '@/lib/csv';
+import { buildWhatsAppUrl, getLocalIsoDate } from '@/lib/dates';
+import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   formatRupees,
   formatDisplayDate,
@@ -30,6 +34,7 @@ import {
 export default function PartiesPage() {
   const { business } = useAuth();
   const { parties, transactions, addParty, recordPayment } = useStoreData();
+  const toast = useToast();
 
   const [activeTab, setActiveTab] = useState<'CUSTOMER' | 'SUPPLIER'>('CUSTOMER');
   const [searchQuery, setSearchQuery] = useState('');
@@ -42,13 +47,15 @@ export default function PartiesPage() {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
   const [paymentAmountRupees, setPaymentAmountRupees] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   // Add Party Form State
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newGstin, setNewGstin] = useState('');
   const [newAddress, setNewAddress] = useState('');
-  const newStateCode = business?.stateCode || '24';
+  const [newStateCode, setNewStateCode] = useState(business?.stateCode || '24');
   const [newPartyType, setNewPartyType] = useState<PartyType>('CUSTOMER');
   const [isSavingParty, setIsSavingParty] = useState(false);
   const [partyError, setPartyError] = useState('');
@@ -116,6 +123,7 @@ export default function PartiesPage() {
       setNewPhone('');
       setNewGstin('');
       setNewAddress('');
+      toast.success('Contact added', `${created.name} added to Khata ledger.`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to create contact.';
       setPartyError(msg);
@@ -128,16 +136,32 @@ export default function PartiesPage() {
   const handleSavePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedParty) return;
+    setPaymentError('');
 
     const num = parseFloat(paymentAmountRupees);
-    if (isNaN(num) || num <= 0) return;
+    if (isNaN(num) || num <= 0) {
+      setPaymentError('Please enter a valid amount greater than ₹0.');
+      return;
+    }
 
-    const amountPaise = Math.round(num * 100);
-    await recordPayment(selectedParty.id, amountPaise, paymentType, paymentMode, paymentNotes);
-    setIsRecordPaymentOpen(false);
-    setPaymentAmountRupees('');
-    setPaymentNotes('');
-    setPaymentMode('CASH');
+    try {
+      setIsSavingPayment(true);
+      const amountPaise = Math.round(num * 100);
+      await recordPayment(selectedParty.id, amountPaise, paymentType, paymentMode, paymentNotes);
+      setIsRecordPaymentOpen(false);
+      setPaymentAmountRupees('');
+      setPaymentNotes('');
+      setPaymentMode('CASH');
+      toast.success(
+        paymentType === 'PAYMENT_IN' ? 'Payment received' : 'Udhar recorded',
+        `${formatRupees(amountPaise)} logged for ${selectedParty.name}.`
+      );
+    } catch (err) {
+      console.error('Failed to record payment:', err);
+      setPaymentError('Failed to record entry. Please try again.');
+    } finally {
+      setIsSavingPayment(false);
+    }
   };
 
   // WhatsApp Reminder Link
@@ -145,16 +169,13 @@ export default function PartiesPage() {
     if (!selectedParty || !selectedParty.phoneNumber) return;
     const storeName = business?.businessName || 'Our Store';
     const balanceStr = formatRupees(Math.abs(selectedParty.balance));
-    const msg = encodeURIComponent(
-      `Namaste ${selectedParty.name} ji,\nThis is a friendly reminder from *${storeName}* regarding your pending ledger balance of *${balanceStr}*.\nKindly clear at your earliest convenience. Thank you!`
-    );
-    window.open(`https://wa.me/91${selectedParty.phoneNumber}?text=${msg}`, '_blank');
+    const msg = `Namaste ${selectedParty.name} ji,\nThis is a friendly reminder from *${storeName}* regarding your pending ledger balance of *${balanceStr}*.\nKindly clear at your earliest convenience. Thank you!`;
+    window.open(buildWhatsAppUrl(selectedParty.phoneNumber, msg), '_blank', 'noopener,noreferrer');
   };
 
-  // Export Statement CSV
+  // Export Statement CSV (RFC 4180 + formula-injection safe)
   const handleExportStatement = () => {
     if (!selectedParty) return;
-
     const headers = ['Date', 'Bill / Ref #', 'Type', 'Debit / Bill (Rs)', 'Credit / Paid (Rs)', 'Status'];
     const rows = partyTransactions.map((t) => [
       formatDisplayDate(t.date),
@@ -162,23 +183,11 @@ export default function PartiesPage() {
       t.transactionType,
       (t.grandTotal / 100).toFixed(2),
       (t.paidAmount / 100).toFixed(2),
-      t.status,
+      t.isVoided ? 'VOIDED' : t.status,
     ]);
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Statement_${selectedParty.name.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const safeName = selectedParty.name.replace(/[^a-zA-Z0-9_-]/g, '_');
+    downloadCsv(`Statement_${safeName}_${getLocalIsoDate()}.csv`, headers, rows);
+    toast.success('Statement exported', `${partyTransactions.length} entries downloaded.`);
   };
 
   return (
@@ -196,13 +205,15 @@ export default function PartiesPage() {
         <Button
           size="sm"
           variant="primary"
-          leftIcon={<UserPlus className="w-4 h-4" />}
+          leftIcon={<UserPlus className="w-4 h-4" aria-hidden="true" />}
           onClick={() => {
+            setPartyError('');
+            setNewStateCode(business?.stateCode || '24');
             setNewPartyType(activeTab);
             setIsAddPartyOpen(true);
           }}
         >
-          + Add New Contact
+          Add New Contact
         </Button>
       </div>
 
@@ -267,13 +278,15 @@ export default function PartiesPage() {
                   const hasCredit = p.balance < 0;
 
                   return (
-                    <div
+                    <button
                       key={p.id}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedPartyId(p.id)}
-                      className={`p-4 cursor-pointer transition-all flex items-center justify-between ${
+                      className={`w-full text-left p-4 cursor-pointer transition-all flex items-center justify-between gap-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
                         isSelected
                           ? 'bg-blue-50/70 border-l-4 border-blue-600'
-                          : 'hover:bg-slate-50'
+                          : 'hover:bg-slate-50 border-l-4 border-transparent'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -285,9 +298,9 @@ export default function PartiesPage() {
                           <div className="text-xs font-bold text-slate-900 truncate">
                             {p.name}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            <span>{p.phoneNumber || 'No phone'}</span>
+                          <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1.5 mt-0.5">
+                            <Phone className="w-3 h-3 text-slate-500 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{p.phoneNumber || 'No phone'}</span>
                           </div>
                         </div>
                       </div>
@@ -295,25 +308,27 @@ export default function PartiesPage() {
                       {/* Running Balance */}
                       <div className="text-right shrink-0">
                         <div
-                          className={`text-xs font-black font-mono ${
+                          className={`text-xs font-bold font-mono tabular-nums ${
                             hasUdhar
                               ? 'text-rose-600'
                               : hasCredit
-                              ? 'text-emerald-600'
-                              : 'text-slate-400'
+                                ? 'text-emerald-700'
+                                : 'text-slate-500'
                           }`}
                         >
                           {formatRupees(Math.abs(p.balance))}
                         </div>
-                        <div className="text-[10px] font-semibold text-slate-400 uppercase">
+                        <div className="text-[11px] font-semibold text-slate-500 uppercase">
                           {hasUdhar
-                            ? 'You will get'
+                            ? activeTab === 'SUPPLIER' && p.partyType === 'SUPPLIER'
+                              ? 'Due'
+                              : 'You get'
                             : hasCredit
-                            ? 'Advance'
-                            : 'Settled'}
+                              ? 'Advance'
+                              : 'Settled'}
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -534,52 +549,52 @@ export default function PartiesPage() {
       >
         <form onSubmit={handleCreateParty} className="space-y-4">
           {partyError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
               {partyError}
             </div>
           )}
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">
               Contact Classification
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setNewPartyType('CUSTOMER')}
-                className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
-                  newPartyType === 'CUSTOMER'
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                Customer (Debtor)
-              </button>
-              <button
-                type="button"
-                onClick={() => setNewPartyType('SUPPLIER')}
-                className={`py-2 px-3 text-xs font-bold rounded-xl border transition-all ${
-                  newPartyType === 'SUPPLIER'
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                Supplier (Creditor)
-              </button>
+            </span>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Contact classification">
+              {(
+                [
+                  { value: 'CUSTOMER', label: 'Customer', active: 'border-blue-600 bg-blue-50 text-blue-700' },
+                  { value: 'SUPPLIER', label: 'Supplier', active: 'border-indigo-600 bg-indigo-50 text-indigo-700' },
+                  { value: 'BOTH', label: 'Both', active: 'border-slate-900 bg-slate-100 text-slate-900' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={newPartyType === opt.value}
+                  onClick={() => setNewPartyType(opt.value)}
+                  className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                    newPartyType === opt.value
+                      ? opt.active
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
           <Input
-            label="Full Name / Trade Name *"
+            label="Full Name / Trade Name"
             placeholder="e.g. Ramesh Patel or Shreeji Mart"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             required
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
               label="Phone Number"
+              type="tel"
               placeholder="9876543210"
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
@@ -587,9 +602,34 @@ export default function PartiesPage() {
             <Input
               label="GSTIN (Optional)"
               placeholder="24AAAAA0000A1Z5"
+              maxLength={15}
               value={newGstin}
-              onChange={(e) => setNewGstin(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                const val = e.target.value.toUpperCase();
+                setNewGstin(val);
+                if (val.length >= 2 && /^\d{2}$/.test(val.slice(0, 2))) {
+                  setNewStateCode(val.slice(0, 2));
+                }
+              }}
             />
+          </div>
+
+          <div>
+            <label htmlFor="party-state-code" className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              State (for CGST/SGST vs IGST)
+            </label>
+            <select
+              id="party-state-code"
+              value={newStateCode}
+              onChange={(e) => setNewStateCode(e.target.value)}
+              className="w-full h-10 px-3 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+            >
+              {INDIAN_STATES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.code} — {s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <Input
@@ -629,10 +669,17 @@ export default function PartiesPage() {
         maxWidth="sm"
       >
         <form onSubmit={handleSavePayment} className="space-y-4">
+          {paymentError && (
+            <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              {paymentError}
+            </div>
+          )}
+
           <Input
-            label="Amount (₹) *"
+            label="Amount (₹)"
             type="number"
             step="0.01"
+            min="0.01"
             placeholder="0.00"
             value={paymentAmountRupees}
             onChange={(e) => setPaymentAmountRupees(e.target.value)}
@@ -641,20 +688,21 @@ export default function PartiesPage() {
           />
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['CASH', 'UPI', 'BANK_TRANSFER'] as const).map((mode) => (
+            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment mode">
+              {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={paymentMode === mode}
                   onClick={() => setPaymentMode(mode)}
-                  className={`py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                  className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     paymentMode === mode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode}
+                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode === 'CARD' ? 'Card' : mode}
                 </button>
               ))}
             </div>
@@ -673,6 +721,7 @@ export default function PartiesPage() {
               variant="outline"
               size="sm"
               onClick={() => setIsRecordPaymentOpen(false)}
+              disabled={isSavingPayment}
             >
               Cancel
             </Button>
@@ -680,6 +729,7 @@ export default function PartiesPage() {
               type="submit"
               variant="primary"
               size="sm"
+              isLoading={isSavingPayment}
             >
               Confirm Entry
             </Button>

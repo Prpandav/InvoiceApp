@@ -16,6 +16,9 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/Toast';
+import { downloadCsv } from '@/lib/csv';
+import { getLocalIsoDate, isSameLocalDate } from '@/lib/dates';
 import {
   formatRupees,
   formatDisplayDate,
@@ -35,6 +38,7 @@ const EXPENSE_CATEGORIES = [
 export default function ExpensesPage() {
   const { business } = useAuth();
   const { transactions, addExpense } = useStoreData();
+  const toast = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
@@ -75,19 +79,19 @@ export default function ExpensesPage() {
     });
   }, [expenseTransactions, selectedCategoryFilter, searchQuery]);
 
-  // Aggregate Metrics
-  const todayIso = new Date().toISOString().split('T')[0];
+  // Aggregate Metrics (local/IST safe)
+  const todayIso = getLocalIsoDate();
   const thisMonthPrefix = todayIso.slice(0, 7);
 
   const todayExpensesPaise = useMemo(() => {
     return expenseTransactions
-      .filter((t) => t.date.startsWith(todayIso))
+      .filter((t) => isSameLocalDate(t.date, todayIso))
       .reduce((sum, t) => sum + (t.grandTotal || 0), 0);
   }, [expenseTransactions, todayIso]);
 
   const monthExpensesPaise = useMemo(() => {
     return expenseTransactions
-      .filter((t) => t.date.startsWith(thisMonthPrefix))
+      .filter((t) => getLocalIsoDate(t.date).startsWith(thisMonthPrefix))
       .reduce((sum, t) => sum + (t.grandTotal || 0), 0);
   }, [expenseTransactions, thisMonthPrefix]);
 
@@ -138,6 +142,7 @@ export default function ExpensesPage() {
       setNotes('');
       setSelectedCategory('Tea & Snacks');
       setPaymentMode('CASH');
+      toast.success('Expense recorded', `${selectedCategory} (${formatRupees(amountPaise)}) added.`);
     } catch (err) {
       console.error('Failed to record expense:', err);
       setFormError('Failed to record expense.');
@@ -146,31 +151,23 @@ export default function ExpensesPage() {
     }
   };
 
-  // Export CSV
+  // Export CSV (RFC 4180 + formula-injection safe)
   const handleExportCSV = () => {
+    if (filteredExpenses.length === 0) {
+      toast.warning('Nothing to export', 'No expenses match the current filter.');
+      return;
+    }
     const headers = ['Date', 'Expense Ref #', 'Category / Description', 'Payment Mode', 'Amount (Rs)'];
     const rows = filteredExpenses.map((t) => [
       formatDisplayDate(t.date),
       t.invoiceNumber || t.id,
-      `"${t.voidReason || 'Expense'}"`,
-      t.paymentMode,
+      t.voidReason || 'Expense',
+      t.paymentMode || 'CASH',
       (t.grandTotal / 100).toFixed(2),
     ]);
-
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Expenses_${business?.businessName || 'Store'}_${todayIso}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const safeName = (business?.businessName || 'Store').replace(/[^a-zA-Z0-9_-]/g, '_');
+    downloadCsv(`Expenses_${safeName}_${todayIso}.csv`, headers, rows);
+    toast.success('Expenses exported', `${filteredExpenses.length} entries downloaded.`);
   };
 
   return (
@@ -197,15 +194,14 @@ export default function ExpensesPage() {
           </Button>
           <Button
             size="sm"
-            variant="primary"
-            className="bg-rose-600 hover:bg-rose-700 text-white"
-            leftIcon={<Plus className="w-4 h-4" />}
+            variant="danger"
+            leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
             onClick={() => {
               setFormError('');
               setIsRecordModalOpen(true);
             }}
           >
-            + Record Expense
+            Record Expense
           </Button>
         </div>
       </div>
@@ -225,8 +221,8 @@ export default function ExpensesPage() {
                 {formatRupees(todayExpensesPaise)}
               </span>
             </div>
-            <div className="mt-2 text-xs text-slate-500 font-medium">
-              {expenseTransactions.filter((t) => t.date.startsWith(todayIso)).length} expense entries recorded today
+            <div className="mt-2 text-xs text-slate-600 font-medium">
+              {expenseTransactions.filter((t) => isSameLocalDate(t.date, todayIso)).length} expense entries recorded today
             </div>
           </CardContent>
         </Card>
@@ -307,6 +303,7 @@ export default function ExpensesPage() {
             </div>
             <input
               type="text"
+              aria-label="Search expenses"
               placeholder="Search expenses..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -379,7 +376,7 @@ export default function ExpensesPage() {
       >
         <form onSubmit={handleSaveExpense} className="space-y-4 text-xs">
           {formError && (
-            <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium">
+            <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium">
               {formError}
             </div>
           )}
@@ -412,9 +409,10 @@ export default function ExpensesPage() {
 
           {/* Amount */}
           <Input
-            label="Amount Spent (₹) *"
+            label="Amount Spent (₹)"
             type="number"
             step="0.01"
+            min="0.01"
             placeholder="0.00"
             value={amountRupees}
             onChange={(e) => setAmountRupees(e.target.value)}
@@ -424,20 +422,21 @@ export default function ExpensesPage() {
 
           {/* Payment Mode */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['CASH', 'UPI', 'BANK_TRANSFER'] as const).map((mode) => (
+            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment mode">
+              {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={paymentMode === mode}
                   onClick={() => setPaymentMode(mode)}
-                  className={`py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                  className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     paymentMode === mode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode}
+                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode === 'CARD' ? 'Card' : mode}
                 </button>
               ))}
             </div>
@@ -462,9 +461,8 @@ export default function ExpensesPage() {
             </Button>
             <Button
               type="submit"
-              variant="primary"
+              variant="danger"
               size="sm"
-              className="bg-rose-600 hover:bg-rose-700 text-white"
               isLoading={isSubmitting}
             >
               Save Expense

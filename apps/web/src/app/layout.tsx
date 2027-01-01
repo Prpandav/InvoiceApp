@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'InvoiceApp | Modern Cloud Billing & Accounting',
-  description: 'Enterprise GST Invoicing, Khata CRM, and Inventory Management Suite',
+  title: 'InvoiceApp | Modern GST Billing & Khata Suite',
+  description: 'GST Invoicing, Khata CRM, POS Billing, and Inventory Management Suite for Indian MSMEs',
 };
 
 export default function RootLayout({
@@ -25,7 +25,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased h-full bg-slate-50 text-slate-900`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased h-full bg-slate-50 text-slate-900`}
+      >
         <Providers>{children}</Providers>
       </body>
     </html>

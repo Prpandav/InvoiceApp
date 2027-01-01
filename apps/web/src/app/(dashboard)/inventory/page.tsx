@@ -15,11 +15,13 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { SlideOver } from '@/components/ui/SlideOver';
+import { useToast } from '@/components/ui/Toast';
 import { useStoreData } from '@/hooks/useStoreData';
 import { formatRupees, Product } from '@invoice/shared';
 
 export default function InventoryPage() {
   const { products, addProduct, updateProduct } = useStoreData();
+  const toast = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [stockFilter, setStockFilter] = useState<'ALL' | 'LOW' | 'OUT'>('ALL');
@@ -108,9 +110,12 @@ export default function InventoryPage() {
       setFormError('');
 
       const salePaise = Math.round(saleNum * 100);
-      const purchasePaise = Math.round((parseFloat(purchasePriceRupees) || 0) * 100);
-      const stockNum = parseInt(stockQuantity, 10) || 0;
-      const thresholdNum = parseInt(lowStockThreshold, 10) || 5;
+      const purchaseRaw = parseFloat(purchasePriceRupees);
+      const purchasePaise = !isNaN(purchaseRaw) && purchaseRaw >= 0 ? Math.round(purchaseRaw * 100) : 0;
+      const stockRaw = parseFloat(stockQuantity);
+      const stockNum = !isNaN(stockRaw) && stockRaw >= 0 ? stockRaw : 0;
+      const thresholdRaw = parseFloat(lowStockThreshold);
+      const thresholdNum = !isNaN(thresholdRaw) && thresholdRaw >= 0 ? thresholdRaw : 5;
       const taxNum = parseFloat(taxRate) || 0;
 
       if (editingProduct) {
@@ -125,6 +130,7 @@ export default function InventoryPage() {
           lowStockThreshold: thresholdNum,
           taxRate: taxNum,
         });
+        toast.success('Product updated', `${name.trim()} saved to catalog.`);
       } else {
         await addProduct({
           name: name.trim(),
@@ -137,6 +143,7 @@ export default function InventoryPage() {
           lowStockThreshold: thresholdNum,
           taxRate: taxNum,
         });
+        toast.success('Product added', `${name.trim()} is ready for billing.`);
       }
 
       setIsDrawerOpen(false);
@@ -169,10 +176,10 @@ export default function InventoryPage() {
         <Button
           size="sm"
           variant="primary"
-          leftIcon={<Plus className="w-4 h-4" />}
+          leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
           onClick={handleOpenAdd}
         >
-          + Add Product
+          Add Product
         </Button>
       </div>
 
@@ -180,42 +187,55 @@ export default function InventoryPage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Stock Filter Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+          <div
+            role="tablist"
+            aria-label="Filter inventory by stock status"
+            className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar max-w-full"
+          >
             <button
+              type="button"
+              role="tab"
+              aria-selected={stockFilter === 'ALL'}
               onClick={() => setStockFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 stockFilter === 'ALL'
                   ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               All Items ({products.length})
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={stockFilter === 'LOW'}
               onClick={() => setStockFilter('LOW')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 stockFilter === 'LOW'
                   ? 'bg-white text-amber-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
               <span>
                 Low Stock (
                 {
                   products.filter(
-                    (p) => p.stockQuantity <= (p.lowStockThreshold || 5) && p.stockQuantity > 0
+                    (p) => p.stockQuantity <= (p.lowStockThreshold ?? 5) && p.stockQuantity > 0
                   ).length
                 }
                 )
               </span>
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={stockFilter === 'OUT'}
               onClick={() => setStockFilter('OUT')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 stockFilter === 'OUT'
                   ? 'bg-white text-rose-700 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-900'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Out of Stock ({products.filter((p) => p.stockQuantity <= 0).length})
@@ -224,11 +244,12 @@ export default function InventoryPage() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-              <Search className="w-4 h-4" />
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <Search className="w-4 h-4" aria-hidden="true" />
             </div>
             <input
               type="text"
+              aria-label="Search inventory products"
               placeholder="Search product, barcode, HSN..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -303,7 +324,9 @@ export default function InventoryPage() {
                         </td>
                         <td className="px-6 py-3.5 text-center">
                           <button
+                            type="button"
                             onClick={() => handleOpenEdit(p)}
+                            aria-label={`Edit ${p.name}`}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                             title="Edit product"
                           >
@@ -338,9 +361,10 @@ export default function InventoryPage() {
               Cancel
             </Button>
             <Button
+              type="submit"
+              form="product-catalog-form"
               variant="primary"
               size="sm"
-              onClick={handleSaveProduct}
               isLoading={isSaving}
             >
               {editingProduct ? 'Save Changes' : 'Create Product'}
@@ -348,22 +372,22 @@ export default function InventoryPage() {
           </>
         }
       >
-        <form onSubmit={handleSaveProduct} className="space-y-4">
+        <form id="product-catalog-form" onSubmit={handleSaveProduct} className="space-y-4">
           {formError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
               {formError}
             </div>
           )}
 
           <Input
-            label="Product Title / Name *"
+            label="Product Title / Name"
             placeholder="e.g. Royal Basmati Rice 5kg"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Barcode / EAN Code"
               placeholder="e.g. 8901234567890"
@@ -371,7 +395,7 @@ export default function InventoryPage() {
               onChange={(e) => setBarcode(e.target.value)}
             />
             <Input
-              label="HSN / SAC Code *"
+              label="HSN / SAC Code"
               placeholder="e.g. 1006"
               value={hsnSacCode}
               onChange={(e) => setHsnSacCode(e.target.value)}
@@ -379,15 +403,16 @@ export default function InventoryPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              <label htmlFor="product-uom" className="text-xs font-semibold text-slate-700 mb-1.5 block">
                 Unit of Measure
               </label>
               <select
+                id="product-uom"
                 value={unitOfMeasure}
                 onChange={(e) => setUnitOfMeasure(e.target.value)}
-                className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full h-10 px-3 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               >
                 <option value="PCS">PCS (Pieces)</option>
                 <option value="BAG">BAG (Bags / Sacks)</option>
@@ -399,13 +424,14 @@ export default function InventoryPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              <label htmlFor="product-gst-rate" className="text-xs font-semibold text-slate-700 mb-1.5 block">
                 GST Tax Rate
               </label>
               <select
+                id="product-gst-rate"
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
-                className="w-full h-10 px-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full h-10 px-3 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               >
                 <option value="0">0% (Nil / Exempted)</option>
                 <option value="5">5% (Essential Commodities)</option>
@@ -416,19 +442,21 @@ export default function InventoryPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Purchase Cost Price (₹)"
               type="number"
               step="0.01"
+              min="0"
               placeholder="0.00"
               value={purchasePriceRupees}
               onChange={(e) => setPurchasePriceRupees(e.target.value)}
             />
             <Input
-              label="Retail Selling Price (₹) *"
+              label="Retail Selling Price (₹)"
               type="number"
               step="0.01"
+              min="0"
               placeholder="0.00"
               value={salePriceRupees}
               onChange={(e) => setSalePriceRupees(e.target.value)}
@@ -436,24 +464,38 @@ export default function InventoryPage() {
             />
           </div>
 
-          {/* Dynamic Profit Margin Pill */}
+          {/* Dynamic Profit Margin Pill (reflects positive, zero, or negative margin) */}
           {saleVal > 0 && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-emerald-800 font-semibold">
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
-                <span>Estimated Gross Margin:</span>
+            <div
+              className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
+                Number(profitMarginPercent) < 0
+                  ? 'bg-rose-50 border-rose-200/80 text-rose-800'
+                  : Number(profitMarginPercent) === 0
+                    ? 'bg-amber-50 border-amber-200/80 text-amber-800'
+                    : 'bg-emerald-50 border-emerald-200/80 text-emerald-800'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <TrendingUp className="w-4 h-4" aria-hidden="true" />
+                <span>
+                  {Number(profitMarginPercent) < 0
+                    ? 'Selling Below Cost (Loss):'
+                    : 'Estimated Gross Margin:'}
+                </span>
               </div>
-              <div className="flex items-center gap-1 font-black text-emerald-700 font-mono text-sm">
+              <div className="flex items-center gap-0.5 font-bold font-mono tabular-nums text-sm">
                 <span>{profitMarginPercent}</span>
-                <Percent className="w-3.5 h-3.5" />
+                <Percent className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <Input
-              label="Current In-Stock Quantity *"
+              label="Current In-Stock Quantity"
               type="number"
+              min="0"
+              step="any"
               placeholder="0"
               value={stockQuantity}
               onChange={(e) => setStockQuantity(e.target.value)}
@@ -462,6 +504,8 @@ export default function InventoryPage() {
             <Input
               label="Low Stock Warning Limit"
               type="number"
+              min="0"
+              step="any"
               placeholder="5"
               value={lowStockThreshold}
               onChange={(e) => setLowStockThreshold(e.target.value)}

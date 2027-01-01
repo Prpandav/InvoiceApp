@@ -10,7 +10,7 @@ interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, remember?: boolean) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshBusiness: () => Promise<void>;
@@ -40,11 +40,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Initialize session from storage
   useEffect(() => {
     try {
-      const savedToken = localStorage.getItem('invoice_app_token');
-      const savedUser = localStorage.getItem('invoice_app_user');
-      const savedBusiness = localStorage.getItem('invoice_app_business');
+      const savedToken =
+        localStorage.getItem('invoice_app_token') || sessionStorage.getItem('invoice_app_token');
+      const savedUser =
+        localStorage.getItem('invoice_app_user') || sessionStorage.getItem('invoice_app_user');
+      const savedBusiness =
+        localStorage.getItem('invoice_app_business') || sessionStorage.getItem('invoice_app_business');
 
       if (savedToken) {
+        const storage = localStorage.getItem('invoice_app_token') ? localStorage : sessionStorage;
         setToken(savedToken);
         if (savedUser) setUser(JSON.parse(savedUser));
         if (savedBusiness) setBusiness(JSON.parse(savedBusiness));
@@ -54,12 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const freshUser = res.data?.user || res.data?.data;
           if (freshUser) {
             setUser(freshUser);
-            localStorage.setItem('invoice_app_user', JSON.stringify(freshUser));
+            storage.setItem('invoice_app_user', JSON.stringify(freshUser));
           }
           const freshBusiness = res.data?.business;
           if (freshBusiness) {
             setBusiness(freshBusiness);
-            localStorage.setItem('invoice_app_business', JSON.stringify(freshBusiness));
+            storage.setItem('invoice_app_business', JSON.stringify(freshBusiness));
           }
         }).catch(() => {});
 
@@ -73,21 +77,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [refreshBusiness]);
 
-  const login = async (email: string, password: string) => {
-    const res = await api.post('/auth/login', { email, password });
+  const login = async (email: string, password: string, remember: boolean = true) => {
+    const res = await api.post('/auth/login', { email: email.trim().toLowerCase(), password });
     const token = res.data?.token || res.data?.data?.token;
     const user = res.data?.user || res.data?.data?.user;
 
     if (token && user) {
+      // Clear stale token from the alternate storage
+      localStorage.removeItem('invoice_app_token');
+      localStorage.removeItem('invoice_app_user');
+      localStorage.removeItem('invoice_app_business');
+      sessionStorage.removeItem('invoice_app_token');
+      sessionStorage.removeItem('invoice_app_user');
+      sessionStorage.removeItem('invoice_app_business');
+
+      const storage = remember ? localStorage : sessionStorage;
       setToken(token);
       setUser(user);
-      localStorage.setItem('invoice_app_token', token);
-      localStorage.setItem('invoice_app_user', JSON.stringify(user));
+      storage.setItem('invoice_app_token', token);
+      storage.setItem('invoice_app_user', JSON.stringify(user));
 
       const bProfile = res.data?.business || res.data?.data?.business;
       if (bProfile) {
         setBusiness(bProfile);
-        localStorage.setItem('invoice_app_business', JSON.stringify(bProfile));
+        storage.setItem('invoice_app_business', JSON.stringify(bProfile));
       } else {
         // Try fetching business profile
         try {
@@ -95,7 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const bData = bRes.data?.business || (bRes.data?.id ? bRes.data : bRes.data?.data);
           if (bData && bData.id) {
             setBusiness(bData);
-            localStorage.setItem('invoice_app_business', JSON.stringify(bData));
+            storage.setItem('invoice_app_business', JSON.stringify(bData));
           }
         } catch {}
       }
@@ -105,7 +118,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (name: string, email: string, password: string) => {
-    const res = await api.post('/auth/register', { name, email, password });
+    const res = await api.post('/auth/register', {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+    });
     const token = res.data?.token || res.data?.data?.token;
     const user = res.data?.user || res.data?.data?.user;
 
@@ -132,6 +149,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('invoice_app_token');
     localStorage.removeItem('invoice_app_user');
     localStorage.removeItem('invoice_app_business');
+    sessionStorage.removeItem('invoice_app_token');
+    sessionStorage.removeItem('invoice_app_user');
+    sessionStorage.removeItem('invoice_app_business');
     try {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {

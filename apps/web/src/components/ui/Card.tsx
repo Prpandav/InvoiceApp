@@ -5,7 +5,7 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
   return (
     <div
       className={cn(
-        'bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden',
+        'bg-white rounded-2xl border border-slate-200/80 shadow-xs',
         className
       )}
       {...props}
@@ -17,7 +17,10 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
 
 export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('p-5 border-b border-slate-100 flex items-center justify-between', className)} {...props}>
+    <div
+      className={cn('p-5 border-b border-slate-100 flex items-center justify-between gap-3', className)}
+      {...props}
+    >
       {children}
     </div>
   );
@@ -49,9 +52,14 @@ export function CardContent({ className, children, ...props }: React.HTMLAttribu
 
 export function CardFooter({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('p-5 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between', className)} {...props}>
+    <div
+      className={cn(
+        'p-5 bg-slate-50/50 border-t border-slate-100 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+        className
+      )}
+      {...props}
+    >
       {children}
     </div>
   );
 }
-

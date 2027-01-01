@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import {
@@ -18,6 +18,8 @@ interface StoreContextType {
   transactions: Transaction[];
   isLoading: boolean;
   isSyncing: boolean;
+  syncError: string | null;
+  lastSyncedAt: string | null;
   addProduct: (productData: Omit<Product, 'id' | 'businessId' | 'updatedAt'>) => Promise<Product>;
   updateProduct: (id: string, productData: Partial<Product>) => Promise<void>;
   addParty: (partyData: Omit<Party, 'id' | 'businessId' | 'updatedAt'>) => Promise<Party>;
@@ -56,6 +58,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   // Track currently active business ID to avoid race conditions when switching accounts
   const activeBusinessIdRef = useRef<string | null>(null);
@@ -84,6 +88,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setProducts(newProducts);
           setParties(newParties);
           setTransactions(newTxns);
+          setSyncError(null);
+          setLastSyncedAt(new Date().toISOString());
 
           // Update business-scoped cache
           try {
@@ -97,6 +103,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err) {
       console.warn('Sync pull offline or unreachable, using local cache:', err);
+      setSyncError('Offline or server unreachable');
     } finally {
       setIsSyncing(false);
       setIsLoading(false);
@@ -491,6 +498,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       invoiceNumber: txnData.invoiceNumber || `INV-${Date.now().toString().slice(-6)}`,
       partyId: txnData.partyId,
       partyName: txnData.partyName,
+      placeOfSupplyStateCode: txnData.placeOfSupplyStateCode,
       date: txnData.date || new Date().toISOString(),
       subtotal: txnData.subtotal || 0,
       discountAmount: txnData.discountAmount || 0,
@@ -587,25 +595,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await fetchServerData();
   }, [fetchServerData]);
 
+  const contextValue = useMemo(
+    () => ({
+      products,
+      parties,
+      transactions,
+      isLoading,
+      isSyncing,
+      syncError,
+      lastSyncedAt,
+      addProduct,
+      updateProduct,
+      addParty,
+      recordPayment,
+      settleInvoice,
+      voidTransaction,
+      addExpense,
+      addTransaction,
+      refresh,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [products, parties, transactions, isLoading, isSyncing, syncError, lastSyncedAt, refresh]
+  );
+
   return (
-    <StoreContext.Provider
-      value={{
-        products,
-        parties,
-        transactions,
-        isLoading,
-        isSyncing,
-        addProduct,
-        updateProduct,
-        addParty,
-        recordPayment,
-        settleInvoice,
-        voidTransaction,
-        addExpense,
-        addTransaction,
-        refresh,
-      }}
-    >
+    <StoreContext.Provider value={contextValue}>
       {children}
     </StoreContext.Provider>
   );

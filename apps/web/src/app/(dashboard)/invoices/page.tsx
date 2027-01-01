@@ -24,8 +24,11 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { SlideOver } from '@/components/ui/SlideOver';
 import { InvoicePrintModal } from '@/components/invoice/InvoicePrintModal';
+import { useToast } from '@/components/ui/Toast';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
+import { downloadCsv } from '@/lib/csv';
+import { buildWhatsAppUrl, getLocalIsoDate } from '@/lib/dates';
 import {
   formatRupees,
   formatDisplayDate,
@@ -44,7 +47,14 @@ const STATUS_TABS: Array<'ALL' | TransactionStatus | 'VOIDED'> = [
 
 export default function InvoicesPage() {
   const { business } = useAuth();
-  const { transactions, settleInvoice, voidTransaction } = useStoreData();
+  const { parties, transactions, settleInvoice, voidTransaction } = useStoreData();
+  const toast = useToast();
+
+  const partyById = useMemo(() => {
+    const map = new Map<string, (typeof parties)[number]>();
+    parties.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [parties]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus | 'VOIDED'>('ALL');
@@ -86,8 +96,12 @@ export default function InvoicesPage() {
     });
   }, [transactions, statusFilter, searchQuery]);
 
-  // CSV Export
+  // CSV Export (RFC 4180 + formula-injection safe)
   const handleExportCSV = () => {
+    if (filteredTransactions.length === 0) {
+      toast.warning('Nothing to export', 'No invoices match the current filter.');
+      return;
+    }
     const headers = [
       'Invoice Number',
       'Date',
@@ -104,40 +118,29 @@ export default function InvoicesPage() {
     const rows = filteredTransactions.map((t) => [
       t.invoiceNumber || t.id,
       formatDisplayDate(t.date),
-      `"${t.partyName || 'Cash Customer'}"`,
+      t.partyName || 'Customer',
       t.transactionType,
-      t.paymentMode,
-      t.status,
+      t.paymentMode || 'CASH',
+      t.isVoided ? 'VOIDED' : t.status,
       (t.subtotal / 100).toFixed(2),
       ((t.cgstAmount + t.sgstAmount + t.igstAmount) / 100).toFixed(2),
       (t.grandTotal / 100).toFixed(2),
       (t.paidAmount / 100).toFixed(2),
     ]);
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Invoices_${business?.businessName || 'Store'}_${new Date().toISOString().split('T')[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const safeName = (business?.businessName || 'Store').replace(/[^a-zA-Z0-9_-]/g, '_');
+    downloadCsv(`Invoices_${safeName}_${getLocalIsoDate()}.csv`, headers, rows);
+    toast.success('Invoices exported', `${filteredTransactions.length} bills downloaded.`);
   };
 
-  // WhatsApp share generator
+  // WhatsApp share generator (targets customer phone when available)
   const handleWhatsAppShare = (t: Transaction) => {
     const storeName = business?.businessName || 'Our Store';
     const amount = formatRupees(t.grandTotal);
-    const text = encodeURIComponent(
-      `Dear ${t.partyName || 'Customer'}, thank you for shopping at *${storeName}*! Your bill ${t.invoiceNumber || t.id} for *${amount}* (${t.status}) is confirmed. Have a great day!`
-    );
-    window.open(`https://wa.me/?text=${text}`, '_blank');
+    const phone = t.partyId ? partyById.get(t.partyId)?.phoneNumber : null;
+    const statusText = t.isVoided ? 'VOIDED' : t.status;
+    const message = `Dear ${t.partyName || 'Customer'}, thank you for shopping at *${storeName}*! Your bill ${t.invoiceNumber || t.id} for *${amount}* (${statusText}) is confirmed. Have a great day!`;
+    window.open(buildWhatsAppUrl(phone, message), '_blank', 'noopener,noreferrer');
   };
 
   // Handle Void invoice
@@ -153,9 +156,10 @@ export default function InvoicesPage() {
       );
       setIsVoidModalOpen(false);
       setVoidReason('');
+      toast.success('Invoice voided', 'Stock was restored and party balance adjusted.');
     } catch (err) {
       console.error('Failed to void invoice:', err);
-      alert('Failed to void invoice.');
+      toast.error('Failed to void invoice', 'Please try again.');
     } finally {
       setIsVoiding(false);
     }
@@ -167,15 +171,24 @@ export default function InvoicesPage() {
     if (!selectedInvoice) return;
 
     const num = parseFloat(settleAmountRupees);
-    if (isNaN(num) || num <= 0) return;
+    const pendingPaise = Math.max(0, selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0));
+    if (isNaN(num) || num <= 0) {
+      toast.warning('Invalid amount', 'Enter an amount greater than ₹0.');
+      return;
+    }
+
+    const amountPaise = Math.min(pendingPaise, Math.round(num * 100));
+    if (amountPaise <= 0) {
+      toast.info('Already settled', 'This invoice has no remaining balance due.');
+      return;
+    }
 
     try {
       setIsSettling(true);
-      const amountPaise = Math.round(num * 100);
       await settleInvoice(selectedInvoice.id, amountPaise, settlePaymentMode);
       setSelectedInvoice((prev) => {
         if (!prev) return null;
-        const newPaid = (prev.paidAmount || 0) + amountPaise;
+        const newPaid = Math.min(prev.grandTotal, (prev.paidAmount || 0) + amountPaise);
         const newSettlement = {
           amount: amountPaise,
           paymentMode: settlePaymentMode,
@@ -191,9 +204,10 @@ export default function InvoicesPage() {
       });
       setIsSettleModalOpen(false);
       setSettleAmountRupees('');
+      toast.success('Payment recorded', `${formatRupees(amountPaise)} received via ${settlePaymentMode}.`);
     } catch (err) {
       console.error('Failed to settle invoice:', err);
-      alert('Failed to record settlement.');
+      toast.error('Failed to record settlement', 'Please try again.');
     } finally {
       setIsSettling(false);
     }
@@ -220,10 +234,12 @@ export default function InvoicesPage() {
           >
             Export CSV
           </Button>
-          <Link href="/invoices/new">
-            <Button size="sm" variant="primary" leftIcon={<Plus className="w-4 h-4" />}>
-              + Create Bill
-            </Button>
+          <Link
+            href="/invoices/new"
+            className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-xl bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 active:bg-blue-800 shadow-sm shadow-blue-500/20 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 transition-all"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Create Bill</span>
           </Link>
         </div>
       </div>
@@ -232,15 +248,22 @@ export default function InvoicesPage() {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           {/* Status Filter Tabs */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+          <div
+            role="tablist"
+            aria-label="Filter invoices by status"
+            className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar max-w-full"
+          >
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === tab}
                 onClick={() => setStatusFilter(tab)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   statusFilter === tab
                     ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {tab === 'ALL' ? 'All Invoices' : tab}
@@ -250,11 +273,12 @@ export default function InvoicesPage() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-              <Search className="w-4 h-4" />
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+              <Search className="w-4 h-4" aria-hidden="true" />
             </div>
             <input
               type="text"
+              aria-label="Search invoices by bill number or customer"
               placeholder="Search by bill #, customer..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -336,18 +360,22 @@ export default function InvoicesPage() {
                         <td className="px-6 py-3.5 text-center">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
+                              type="button"
                               onClick={() => setSelectedInvoice(t)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                              aria-label={`Inspect invoice ${t.invoiceNumber || t.id}`}
+                              className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
                               title="Inspect invoice details"
                             >
-                              <Eye className="w-4 h-4" />
+                              <Eye className="w-4 h-4" aria-hidden="true" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleWhatsAppShare(t)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                              aria-label={`Share invoice ${t.invoiceNumber || t.id} on WhatsApp`}
+                              className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500/40 transition-colors cursor-pointer"
                               title="Share on WhatsApp"
                             >
-                              <Share2 className="w-4 h-4" />
+                              <Share2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </div>
                         </td>
@@ -386,13 +414,14 @@ export default function InvoicesPage() {
             )}
             {!selectedInvoice?.isVoided && selectedInvoice?.status !== 'PAID' && (
               <Button
-                variant="primary"
+                variant="success"
                 size="sm"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                leftIcon={<CheckCircle2 className="w-4 h-4" aria-hidden="true" />}
                 onClick={() => {
-                  const pending =
-                    (selectedInvoice?.grandTotal || 0) - (selectedInvoice?.paidAmount || 0);
+                  const pending = Math.max(
+                    0,
+                    (selectedInvoice?.grandTotal || 0) - (selectedInvoice?.paidAmount || 0)
+                  );
                   setSettleAmountRupees((pending / 100).toFixed(2));
                   setSettlePaymentMode('CASH');
                   setIsSettleModalOpen(true);
@@ -501,10 +530,15 @@ export default function InvoicesPage() {
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
                 Purchased Items
               </h4>
-              <div className="border border-slate-200/80 rounded-xl overflow-hidden">
-                <table className="w-full text-xs text-left">
+              <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
+                {!selectedInvoice.items || selectedInvoice.items.length === 0 ? (
+                  <div className="py-5 px-4 text-center text-xs text-slate-600">
+                    No itemized line records attached to this bill summary.
+                  </div>
+                ) : (
+                <table className="w-full text-xs text-left min-w-[440px]">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[10px] font-bold text-slate-400 uppercase">
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
                       <th className="py-2.5 px-3">Product</th>
                       <th className="py-2.5 px-2 text-center">HSN</th>
                       <th className="py-2.5 px-2 text-center">Qty</th>
@@ -513,43 +547,34 @@ export default function InvoicesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(selectedInvoice.items && selectedInvoice.items.length > 0
-                      ? selectedInvoice.items
-                      : [
-                          {
-                            id: 'it-default',
-                            productName: 'General Store Items',
-                            hsnSacCode: '1001',
-                            quantity: 1,
-                            unitPrice: selectedInvoice.subtotal,
-                            taxAmount:
-                              selectedInvoice.cgstAmount +
-                              selectedInvoice.sgstAmount +
-                              selectedInvoice.igstAmount,
-                            total: selectedInvoice.grandTotal,
-                          },
-                        ]
-                    ).map((item, idx) => (
-                      <tr key={idx}>
+                    {selectedInvoice.items.map((item, idx) => (
+                      <tr key={item.id || `${item.productId || 'item'}-${idx}`}>
                         <td className="py-2.5 px-3 font-semibold text-slate-900">
-                          {item.productName}
+                          <div>{item.productName}</div>
+                          {(item.serialNumber || item.warrantyPeriod) && (
+                            <div className="text-[11px] text-slate-500 font-mono font-normal">
+                              {item.serialNumber && `SN: ${item.serialNumber} `}
+                              {item.warrantyPeriod && `War: ${item.warrantyPeriod}`}
+                            </div>
+                          )}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono text-slate-400 text-[11px]">
-                          {item.hsnSacCode || '-'}
+                        <td className="py-2.5 px-2 text-center font-mono text-slate-500 text-[11px]">
+                          {item.hsnSacCode || '—'}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-bold text-slate-800">
+                        <td className="py-2.5 px-2 text-center font-bold font-mono tabular-nums text-slate-800">
                           {item.quantity}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-600 font-mono">
+                        <td className="py-2.5 px-3 text-right text-slate-700 font-mono tabular-nums">
                           {formatRupees(item.unitPrice)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 font-mono">
+                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 font-mono tabular-nums">
                           {formatRupees(item.total)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                )}
               </div>
             </div>
 
@@ -599,14 +624,16 @@ export default function InvoicesPage() {
                 <span>Payment & Udhar History</span>
                 <Badge
                   variant={
-                    selectedInvoice.status === 'PAID'
-                      ? 'success'
-                      : selectedInvoice.status === 'PARTIAL'
-                      ? 'warning'
-                      : 'danger'
+                    selectedInvoice.isVoided
+                      ? 'danger'
+                      : selectedInvoice.status === 'PAID'
+                        ? 'success'
+                        : selectedInvoice.status === 'PARTIAL'
+                          ? 'warning'
+                          : 'danger'
                   }
                 >
-                  {selectedInvoice.status}
+                  {selectedInvoice.isVoided ? 'VOIDED' : selectedInvoice.status}
                 </Badge>
               </h4>
               <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/70 space-y-2 text-xs">
@@ -664,12 +691,15 @@ export default function InvoicesPage() {
         )}
       </SlideOver>
 
-      {/* Invoice Print Engine (A4 / 58mm Thermal) */}
+      {/* Invoice Print Engine (A4 / 80mm / 58mm Thermal) */}
       <InvoicePrintModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
         invoice={selectedInvoice}
         business={business}
+        partyPhone={
+          selectedInvoice?.partyId ? partyById.get(selectedInvoice.partyId)?.phoneNumber : null
+        }
       />
 
       {/* Modal 1: Void Invoice */}
@@ -712,9 +742,8 @@ export default function InvoicesPage() {
             </Button>
             <Button
               type="submit"
-              variant="primary"
+              variant="danger"
               size="sm"
-              className="bg-rose-600 hover:bg-rose-700 text-white"
               isLoading={isVoiding}
             >
               Confirm Void
@@ -742,9 +771,15 @@ export default function InvoicesPage() {
           </div>
 
           <Input
-            label="Amount Received (₹) *"
+            label="Amount Received (₹)"
             type="number"
             step="0.01"
+            min="0.01"
+            max={
+              selectedInvoice
+                ? Math.max(0, (selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0)) / 100).toFixed(2)
+                : undefined
+            }
             placeholder="0.00"
             value={settleAmountRupees}
             onChange={(e) => setSettleAmountRupees(e.target.value)}
@@ -753,20 +788,21 @@ export default function InvoicesPage() {
           />
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(['CASH', 'UPI', 'BANK_TRANSFER'] as const).map((mode) => (
+            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment mode">
+              {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
+                  aria-pressed={settlePaymentMode === mode}
                   onClick={() => setSettlePaymentMode(mode)}
-                  className={`py-1.5 text-xs font-bold rounded-lg border transition-all ${
+                  className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     settlePaymentMode === mode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode}
+                  {mode === 'BANK_TRANSFER' ? 'Bank' : mode === 'CARD' ? 'Card' : mode}
                 </button>
               ))}
             </div>
@@ -783,9 +819,8 @@ export default function InvoicesPage() {
             </Button>
             <Button
               type="submit"
-              variant="primary"
+              variant="success"
               size="sm"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
               isLoading={isSettling}
             >
               Confirm Settlement

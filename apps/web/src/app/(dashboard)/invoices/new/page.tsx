@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -16,14 +16,19 @@ import {
   Printer,
   Sparkles,
   ShoppingBag,
+  Phone,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { InvoicePrintModal } from '@/components/invoice/InvoicePrintModal';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
+import { getLocalIsoDate } from '@/lib/dates';
+import { INDIAN_STATES } from '@/lib/indianStates';
 import {
   formatRupees,
   calculateItemTax,
@@ -33,6 +38,12 @@ import {
   PaymentMode,
   TransactionStatus,
 } from '@invoice/shared';
+
+function generateInvoiceNumber(): string {
+  const year = new Date().getFullYear();
+  const suffix = `${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+  return `INV-${year}-${suffix}`;
+}
 
 interface CartLineItem {
   productId: string;
@@ -49,34 +60,45 @@ interface CartLineItem {
 export default function NewInvoicePage() {
   const { business } = useAuth();
   const { products, parties, addTransaction, addParty } = useStoreData();
+  const toast = useToast();
 
   // Search & Cart State
   const [productSearch, setProductSearch] = useState('');
   const [cart, setCart] = useState<CartLineItem[]>([]);
-  const [expandedSerialIdxs, setExpandedSerialIdxs] = useState<number[]>([]);
+  const [expandedSerialIds, setExpandedSerialIds] = useState<string[]>([]);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Invoice Settlement State
   const [selectedPartyId, setSelectedPartyId] = useState<string>('');
   const [partySearchQuery, setPartySearchQuery] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [invoiceNumber] = useState(`INV-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`);
-  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [invoiceNumber, setInvoiceNumber] = useState<string>(() => generateInvoiceNumber());
+  const [invoiceDate, setInvoiceDate] = useState<string>(() => getLocalIsoDate());
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
   const [discountRupees, setDiscountRupees] = useState<string>('0');
-  const [amountPaidRupees, setAmountPaidRupees] = useState<string>('');
+  const [amountPaidRupees, setAmountPaidRupees] = useState<string>('0.00');
 
   // Modals
   const [isAddPartyOpen, setIsAddPartyOpen] = useState(false);
   const [newPartyName, setNewPartyName] = useState('');
   const [newPartyPhone, setNewPartyPhone] = useState('');
   const [newPartyGstin, setNewPartyGstin] = useState('');
+  const [newPartyStateCode, setNewPartyStateCode] = useState<string>(business?.stateCode || '24');
+  const [isCreatingParty, setIsCreatingParty] = useState(false);
+  const [newPartyError, setNewPartyError] = useState('');
 
   // Print Modal State
   const [savedInvoice, setSavedInvoice] = useState<Transaction | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [successBanner, setSuccessBanner] = useState(false);
+
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>();
+    products.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [products]);
 
   // Focus search input on mount
   useEffect(() => {
@@ -103,27 +125,23 @@ export default function NewInvoicePage() {
     );
   }, [parties, partySearchQuery]);
 
-  // Serial & warranty item helpers
-  const toggleExpandSerial = (idx: number) => {
-    setExpandedSerialIdxs((prev) =>
-      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+  // Serial & warranty item helpers (keyed by stable productId)
+  const toggleExpandSerial = (productId: string) => {
+    setExpandedSerialIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
     );
   };
 
-  const updateItemSerial = (idx: number, val: string) => {
-    setCart((prev) => {
-      const copy = [...prev];
-      copy[idx] = { ...copy[idx], serialNumber: val };
-      return copy;
-    });
+  const updateItemSerial = (productId: string, val: string) => {
+    setCart((prev) =>
+      prev.map((item) => (item.productId === productId ? { ...item, serialNumber: val } : item))
+    );
   };
 
-  const updateItemWarranty = (idx: number, val: string) => {
-    setCart((prev) => {
-      const copy = [...prev];
-      copy[idx] = { ...copy[idx], warrantyPeriod: val };
-      return copy;
-    });
+  const updateItemWarranty = (productId: string, val: string) => {
+    setCart((prev) =>
+      prev.map((item) => (item.productId === productId ? { ...item, warrantyPeriod: val } : item))
+    );
   };
 
   // Autocomplete products
@@ -135,19 +153,33 @@ export default function NewInvoicePage() {
         (p) =>
           p.name.toLowerCase().includes(q) ||
           (p.barcode && p.barcode.toLowerCase().includes(q)) ||
-          (p.hsnSacCode && p.hsnSacCode.includes(q))
+          (p.hsnSacCode && p.hsnSacCode.toLowerCase().includes(q))
       )
       .slice(0, 6);
   }, [products, productSearch]);
 
-  // Add product to cart
+  // Add product to cart (with out-of-stock / stock limit warning)
   const handleAddToCart = (product: Product) => {
+    const existingItem = cart.find((item) => item.productId === product.id);
+    const nextQty = (existingItem?.quantity || 0) + 1;
+    if (product.stockQuantity <= 0) {
+      toast.warning(
+        'Out of stock',
+        `${product.name} has 0 stock remaining. Added to bill—verify inventory.`
+      );
+    } else if (nextQty > product.stockQuantity) {
+      toast.warning(
+        'Exceeds available stock',
+        `${product.name} only has ${product.stockQuantity} in stock.`
+      );
+    }
+
     setCart((prev) => {
       const existingIdx = prev.findIndex((item) => item.productId === product.id);
       if (existingIdx >= 0) {
-        const copy = [...prev];
-        copy[existingIdx].quantity += 1;
-        return copy;
+        return prev.map((item, i) =>
+          i === existingIdx ? { ...item, quantity: item.quantity + 1 } : item
+        );
       }
       return [
         ...prev,
@@ -183,36 +215,49 @@ export default function NewInvoicePage() {
     }
   };
 
-  // Keyboard Shortcuts: F2 to Save, F9 to Save & Print
+  // Stable ref for keyboard shortcuts so window listener binds once
+  const shortcutStateRef = useRef<{
+    save: (openPrint: boolean) => void;
+    blocked: boolean;
+  }>({ save: () => {}, blocked: false });
+
   useEffect(() => {
     const handleGlobalShortcuts = (e: KeyboardEvent) => {
+      if (shortcutStateRef.current.blocked) return;
       if (e.key === 'F2') {
         e.preventDefault();
-        handleSaveInvoice(false);
+        shortcutStateRef.current.save(false);
       } else if (e.key === 'F9') {
         e.preventDefault();
-        handleSaveInvoice(true);
+        shortcutStateRef.current.save(true);
       }
     };
     window.addEventListener('keydown', handleGlobalShortcuts);
     return () => window.removeEventListener('keydown', handleGlobalShortcuts);
-  });
+  }, []);
 
-  // Modify cart quantity
-  const updateQuantity = (idx: number, delta: number) => {
-    setCart((prev) => {
-      const copy = [...prev];
-      const newQty = copy[idx].quantity + delta;
-      if (newQty <= 0) {
-        return copy.filter((_, i) => i !== idx);
-      }
-      copy[idx].quantity = newQty;
-      return copy;
-    });
+  // Modify cart quantity (by stable productId)
+  const updateQuantity = (productId: string, delta: number) => {
+    const product = productById.get(productId);
+    setCart((prev) =>
+      prev.flatMap((item) => {
+        if (item.productId !== productId) return [item];
+        const newQty = item.quantity + delta;
+        if (newQty <= 0) return [];
+        if (delta > 0 && product && newQty > product.stockQuantity) {
+          toast.warning(
+            'Stock limit reached',
+            `Only ${product.stockQuantity} ${product.unitOfMeasure || 'units'} available for ${product.name}.`
+          );
+        }
+        return [{ ...item, quantity: newQty }];
+      })
+    );
   };
 
-  const removeCartItem = (idx: number) => {
-    setCart((prev) => prev.filter((_, i) => i !== idx));
+  const removeCartItem = (productId: string) => {
+    setCart((prev) => prev.filter((item) => item.productId !== productId));
+    setExpandedSerialIds((prev) => prev.filter((id) => id !== productId));
   };
 
   // Calculations
@@ -242,7 +287,9 @@ export default function NewInvoicePage() {
       totalTaxPaise += tax.totalTaxPaise;
     });
 
-    const flatDiscountPaise = Math.round((parseFloat(discountRupees) || 0) * 100);
+    const flatDiscountRaw = parseFloat(discountRupees);
+    const flatDiscountPaise =
+      !isNaN(flatDiscountRaw) && flatDiscountRaw > 0 ? Math.round(flatDiscountRaw * 100) : 0;
     const calculatedGrandTotal = Math.max(0, subtotalPaise + totalTaxPaise - flatDiscountPaise);
 
     // Round off to nearest whole rupee (100 paise)
@@ -256,39 +303,43 @@ export default function NewInvoicePage() {
       sgstPaise,
       igstPaise,
       totalTaxPaise,
+      flatDiscountPaise,
       roundOffPaise,
       grandTotalPaise: finalGrandTotalPaise,
     };
   }, [cart, discountRupees, businessState, customerState]);
 
-  // Synchronize default amount paid with grand total
+  // Synchronize default amount paid when NOT in CREDIT mode (never snap back when user clears field in CREDIT mode)
   useEffect(() => {
-    if (!amountPaidRupees || paymentMode !== 'CREDIT') {
+    if (paymentMode !== 'CREDIT') {
       setAmountPaidRupees((totals.grandTotalPaise / 100).toFixed(2));
     }
-  }, [totals.grandTotalPaise, paymentMode, amountPaidRupees]);
+  }, [totals.grandTotalPaise, paymentMode]);
 
   // Save invoice handler
-  const handleSaveInvoice = async (openPrint: boolean) => {
+  const handleSaveInvoice = useCallback(async (openPrint: boolean) => {
+    if (isSaving) return;
     setValidationError(null);
 
     if (!selectedPartyId || !selectedParty) {
-      setValidationError('Customer is required. Please select or add a customer to generate this bill.');
-      alert('Customer Required: Please select or add a customer to generate this bill.');
+      const msg = 'Customer is required. Please select or add a customer to generate this bill.';
+      setValidationError(msg);
+      toast.warning('Customer required', 'Select or create a customer before saving.');
       return;
     }
 
     if (cart.length === 0) {
-      alert('Please add at least one item to the invoice.');
+      toast.warning('Cart is empty', 'Add at least one item to create an invoice.');
       return;
     }
 
     try {
       setIsSaving(true);
 
+      const rawPaid = parseFloat(amountPaidRupees);
       const paidPaise =
         paymentMode === 'CREDIT'
-          ? Math.round((parseFloat(amountPaidRupees) || 0) * 100)
+          ? Math.min(totals.grandTotalPaise, Math.max(0, Math.round((isNaN(rawPaid) ? 0 : rawPaid) * 100)))
           : totals.grandTotalPaise;
 
       let status: TransactionStatus = 'PAID';
@@ -323,6 +374,10 @@ export default function NewInvoicePage() {
         };
       });
 
+      const [yr, mo, dy] = invoiceDate.split('-').map(Number);
+      const localDateObj =
+        yr && mo && dy ? new Date(yr, mo - 1, dy, new Date().getHours(), new Date().getMinutes()) : new Date();
+
       const newTxn = await addTransaction(
         {
           transactionType: 'SALE',
@@ -330,9 +385,9 @@ export default function NewInvoicePage() {
           partyId: selectedParty.id,
           partyName: selectedParty.name,
           placeOfSupplyStateCode: customerState,
-          date: new Date(invoiceDate).toISOString(),
+          date: localDateObj.toISOString(),
           subtotal: totals.subtotalPaise,
-          discountAmount: Math.round((parseFloat(discountRupees) || 0) * 100),
+          discountAmount: totals.flatDiscountPaise,
           cgstAmount: totals.cgstPaise,
           sgstAmount: totals.sgstPaise,
           igstAmount: totals.igstPaise,
@@ -348,26 +403,53 @@ export default function NewInvoicePage() {
 
       setSavedInvoice(newTxn);
       setSuccessBanner(true);
+      toast.success('Invoice saved', `${newTxn.invoiceNumber} (${formatRupees(newTxn.grandTotal)}) recorded.`);
 
       if (openPrint) {
         setIsPrintModalOpen(true);
       }
     } catch (err) {
       console.error('Invoice creation error:', err);
-      alert('Failed to save invoice. Please check parameters.');
+      toast.error('Failed to save invoice', 'Please check inputs and try again.');
     } finally {
       setIsSaving(false);
     }
-  };
+  }, [
+    isSaving,
+    selectedPartyId,
+    selectedParty,
+    cart,
+    amountPaidRupees,
+    paymentMode,
+    totals,
+    businessState,
+    customerState,
+    invoiceDate,
+    invoiceNumber,
+    addTransaction,
+    toast,
+  ]);
 
-  // Reset for next invoice
+  // Keep shortcut ref up to date
+  useEffect(() => {
+    shortcutStateRef.current = {
+      save: handleSaveInvoice,
+      blocked: isSaving || isAddPartyOpen || isPrintModalOpen || isClearConfirmOpen,
+    };
+  }, [handleSaveInvoice, isSaving, isAddPartyOpen, isPrintModalOpen, isClearConfirmOpen]);
+
+  // Reset for next invoice (regenerates invoice number, resets date & payment mode)
   const handleResetForNext = () => {
     setCart([]);
     setSelectedPartyId('');
     setPartySearchQuery('');
     setValidationError(null);
-    setExpandedSerialIdxs([]);
+    setExpandedSerialIds([]);
     setDiscountRupees('0');
+    setPaymentMode('CASH');
+    setAmountPaidRupees('0.00');
+    setInvoiceDate(getLocalIsoDate());
+    setInvoiceNumber(generateInvoiceNumber());
     setSuccessBanner(false);
     setSavedInvoice(null);
     searchInputRef.current?.focus();
@@ -376,54 +458,75 @@ export default function NewInvoicePage() {
   // Create new customer inline
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPartyName.trim()) return;
+    if (!newPartyName.trim()) {
+      setNewPartyError('Customer name is required.');
+      return;
+    }
 
-    const created = await addParty({
-      name: newPartyName.trim(),
-      phoneNumber: newPartyPhone.trim() || null,
-      gstin: newPartyGstin.trim().toUpperCase() || null,
-      partyType: 'CUSTOMER',
-      stateCode: businessState,
-      balance: 0,
-    });
+    try {
+      setIsCreatingParty(true);
+      setNewPartyError('');
+      const created = await addParty({
+        name: newPartyName.trim(),
+        phoneNumber: newPartyPhone.trim() || null,
+        gstin: newPartyGstin.trim().toUpperCase() || null,
+        partyType: 'CUSTOMER',
+        stateCode: newPartyStateCode || businessState,
+        balance: 0,
+      });
 
-    setSelectedPartyId(created.id);
-    setPartySearchQuery('');
-    setValidationError(null);
-    setIsAddPartyOpen(false);
-    setNewPartyName('');
-    setNewPartyPhone('');
-    setNewPartyGstin('');
+      setSelectedPartyId(created.id);
+      setPartySearchQuery('');
+      setValidationError(null);
+      setIsAddPartyOpen(false);
+      setNewPartyName('');
+      setNewPartyPhone('');
+      setNewPartyGstin('');
+      toast.success('Customer created', `${created.name} selected for this bill.`);
+    } catch (err) {
+      console.error('Inline customer create failed:', err);
+      setNewPartyError('Failed to save customer. Please try again.');
+    } finally {
+      setIsCreatingParty(false);
+    }
   };
 
   return (
     <div className="space-y-4">
       {/* Top Header */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200/80">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
         <div className="flex items-center gap-3">
           <Link
             href="/invoices"
-            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 transition-colors text-slate-600"
+            aria-label="Back to invoices"
+            className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors text-slate-600"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
           <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
               <span>POS Billing Terminal</span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold">
+              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold">
                 {invoiceNumber}
               </span>
             </h1>
-            <p className="text-[11px] text-slate-500">
-              High-speed retail invoicing with barcode support & multi-device sync
+            <p className="text-xs text-slate-500">
+              High-speed retail invoicing with barcode support &amp; GST auto-calculation
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="hidden md:inline text-slate-400 font-mono text-[11px]">
-            Shortcuts: <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border">F2</kbd> Save |{' '}
-            <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border">F9</kbd> Save & Print
+          <span className="hidden md:inline text-slate-500 font-mono text-[11px]">
+            Shortcuts:{' '}
+            <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-slate-700">
+              F2
+            </kbd>{' '}
+            Save ·{' '}
+            <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-slate-700">
+              F9
+            </kbd>{' '}
+            Save &amp; Print
           </span>
         </div>
       </div>
@@ -464,6 +567,7 @@ export default function NewInvoicePage() {
               <input
                 ref={searchInputRef}
                 type="text"
+                aria-label="Search products or scan barcode"
                 placeholder="Scan barcode or type item title, HSN... (Press Enter to add)"
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
@@ -474,25 +578,44 @@ export default function NewInvoicePage() {
 
             {/* Autocomplete Dropdown */}
             {searchResults.length > 0 && (
-              <div className="absolute top-12 left-0 right-0 z-30 bg-white rounded-xl shadow-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+              <div
+                role="listbox"
+                aria-label="Product search results"
+                className="absolute top-12 left-0 right-0 z-30 bg-white rounded-xl shadow-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden"
+              >
                 {searchResults.map((p) => (
-                  <div
+                  <button
                     key={p.id}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
                     onClick={() => handleAddToCart(p)}
-                    className="p-3 hover:bg-blue-50 cursor-pointer transition-colors flex items-center justify-between text-xs"
+                    className="w-full text-left p-3 hover:bg-blue-50 focus:bg-blue-50 focus:outline-hidden cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
                   >
-                    <div>
-                      <div className="font-bold text-slate-900">{p.name}</div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                        HSN: {p.hsnSacCode} | Stock: {p.stockQuantity} {p.unitOfMeasure} | GST: {p.taxRate}%
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">{p.name}</div>
+                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                        HSN: {p.hsnSacCode} ·{' '}
+                        <span
+                          className={
+                            p.stockQuantity <= 0
+                              ? 'text-rose-600 font-semibold'
+                              : p.stockQuantity <= (p.lowStockThreshold ?? 5)
+                                ? 'text-amber-700 font-semibold'
+                                : 'text-emerald-700 font-semibold'
+                          }
+                        >
+                          Stock: {p.stockQuantity} {p.unitOfMeasure}
+                        </span>{' '}
+                        · GST: {p.taxRate}%
                       </div>
                     </div>
-                    <div className="text-right">
-                      <span className="font-black text-slate-900 font-mono text-sm">
+                    <div className="text-right shrink-0">
+                      <span className="font-bold text-slate-900 font-mono tabular-nums text-sm">
                         {formatRupees(p.salePrice)}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -507,8 +630,9 @@ export default function NewInvoicePage() {
               </div>
               {cart.length > 0 && (
                 <button
-                  onClick={() => setCart([])}
-                  className="text-[11px] font-bold text-rose-600 hover:underline"
+                  type="button"
+                  onClick={() => setIsClearConfirmOpen(true)}
+                  className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
                 >
                   Clear All
                 </button>
@@ -549,77 +673,101 @@ export default function NewInvoicePage() {
                           customerState
                         );
 
+                        const sourceProduct = productById.get(item.productId);
+                        const overStock = sourceProduct ? item.quantity > sourceProduct.stockQuantity : false;
+
                         return (
-                          <tr key={idx} className="hover:bg-slate-50/50">
-                            <td className="py-3 px-4 font-mono text-slate-400">{idx + 1}</td>
+                          <tr key={item.productId} className="hover:bg-slate-50/50">
+                            <td className="py-3 px-4 font-mono text-slate-500">{idx + 1}</td>
                             <td className="py-3 px-3 font-bold text-slate-900">
-                              <div>{item.productName}</div>
-                              <span className="text-[10px] font-mono text-slate-400 font-normal">
-                                HSN: {item.hsnSacCode} | {item.taxRatePercent}% GST
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{item.productName}</span>
+                                {overStock && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                    Low stock ({sourceProduct?.stockQuantity})
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[11px] font-mono text-slate-500 font-normal">
+                                HSN: {item.hsnSacCode} · {item.taxRatePercent}% GST
                               </span>
-                              <div className="mt-1">
-                                {expandedSerialIdxs.includes(idx) || item.serialNumber || item.warrantyPeriod ? (
-                                  <div className="flex items-center gap-1.5 pt-0.5">
+                              <div className="mt-1.5">
+                                {expandedSerialIds.includes(item.productId) ||
+                                item.serialNumber ||
+                                item.warrantyPeriod ? (
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                     <input
                                       type="text"
+                                      aria-label={`Serial or IMEI for ${item.productName}`}
                                       placeholder="Serial / IMEI"
                                       value={item.serialNumber || ''}
-                                      onChange={(e) => updateItemSerial(idx, e.target.value)}
-                                      className="h-5 px-1.5 text-[10px] rounded border border-slate-200 bg-white w-24 font-mono text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
+                                      onChange={(e) =>
+                                        updateItemSerial(item.productId, e.target.value)
+                                      }
+                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 bg-white w-32 font-mono text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
                                     />
                                     <input
                                       type="text"
+                                      aria-label={`Warranty period for ${item.productName}`}
                                       placeholder="Warranty"
                                       value={item.warrantyPeriod || ''}
-                                      onChange={(e) => updateItemWarranty(idx, e.target.value)}
-                                      className="h-5 px-1.5 text-[10px] rounded border border-slate-200 bg-white w-20 text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-hidden"
+                                      onChange={(e) =>
+                                        updateItemWarranty(item.productId, e.target.value)
+                                      }
+                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 bg-white w-24 text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
                                     />
                                   </div>
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => toggleExpandSerial(idx)}
-                                    className="text-[10px] text-blue-600 hover:underline font-medium"
+                                    onClick={() => toggleExpandSerial(item.productId)}
+                                    className="text-[11px] text-blue-600 hover:underline font-medium cursor-pointer"
                                   >
                                     + Serial / Warranty
                                   </button>
                                 )}
                               </div>
                             </td>
-                            <td className="py-3 px-2 text-center font-mono font-medium text-slate-600">
+                            <td className="py-3 px-2 text-center font-mono tabular-nums font-medium text-slate-700">
                               {formatRupees(item.unitPricePaise)}
                             </td>
                             <td className="py-3 px-3 text-center">
-                              <div className="inline-flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-2xs">
+                              <div className="inline-flex items-center border border-slate-300 rounded-lg bg-white overflow-hidden shadow-2xs">
                                 <button
-                                  onClick={() => updateQuantity(idx, -1)}
-                                  className="p-1 hover:bg-slate-100 text-slate-600 transition-colors"
+                                  type="button"
+                                  aria-label={`Decrease quantity for ${item.productName}`}
+                                  onClick={() => updateQuantity(item.productId, -1)}
+                                  className="p-2 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
                                 >
-                                  <Minus className="w-3 h-3" />
+                                  <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
-                                <span className="w-8 text-center font-bold font-mono text-xs text-slate-900 select-none">
+                                <span className="w-8 text-center font-bold font-mono tabular-nums text-xs text-slate-900 select-none">
                                   {item.quantity}
                                 </span>
                                 <button
-                                  onClick={() => updateQuantity(idx, 1)}
-                                  className="p-1 hover:bg-slate-100 text-slate-600 transition-colors"
+                                  type="button"
+                                  aria-label={`Increase quantity for ${item.productName}`}
+                                  onClick={() => updateQuantity(item.productId, 1)}
+                                  className="p-2 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
                                 >
-                                  <Plus className="w-3 h-3" />
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             </td>
-                            <td className="py-3 px-3 text-right font-mono text-slate-500">
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-600">
                               {formatRupees(tax.totalTaxPaise)}
                             </td>
-                            <td className="py-3 px-3 text-right font-black font-mono text-slate-900">
+                            <td className="py-3 px-3 text-right font-bold font-mono tabular-nums text-slate-900">
                               {formatRupees(tax.grandTotalPaise)}
                             </td>
                             <td className="py-3 px-3 text-center">
                               <button
-                                onClick={() => removeCartItem(idx)}
-                                className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
+                                type="button"
+                                aria-label={`Remove ${item.productName} from bill`}
+                                onClick={() => removeCartItem(item.productId)}
+                                className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </td>
                           </tr>
@@ -652,8 +800,16 @@ export default function NewInvoicePage() {
                     <span className="font-mono font-black text-slate-900">
                       {formatRupees(p.salePrice)}
                     </span>
-                    <span className="text-[10px] text-emerald-600 font-semibold">
-                      Stock: {p.stockQuantity}
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        p.stockQuantity <= 0
+                          ? 'text-rose-600'
+                          : p.stockQuantity <= (p.lowStockThreshold ?? 5)
+                            ? 'text-amber-700'
+                            : 'text-emerald-700'
+                      }`}
+                    >
+                      {p.stockQuantity <= 0 ? 'Out of stock' : `Stock: ${p.stockQuantity}`}
                     </span>
                   </div>
                 </button>
@@ -664,31 +820,33 @@ export default function NewInvoicePage() {
 
         {/* Right Pane: Sticky Settlement & Customer Selection (5 Columns) */}
         <div className="lg:col-span-5 space-y-4">
-          <Card className="sticky top-20">
+          <Card className="sticky top-4">
             <CardHeader className="py-3.5 px-5 border-b border-slate-100">
-              <CardTitle className="text-sm">Invoice Summary & Settlement</CardTitle>
+              <CardTitle className="text-sm">Invoice Summary &amp; Settlement</CardTitle>
             </CardHeader>
 
             <CardContent className="p-5 space-y-4 text-xs">
               {/* Customer Selector (MANDATORY) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-slate-800 flex items-center gap-1">
+                  <span className="font-bold text-slate-800 flex items-center gap-1">
                     <span>Customer / Billed To</span>
-                    <span className="text-amber-600 text-[11px] font-bold">* Required</span>
-                  </label>
+                    <span className="text-amber-700 text-[11px] font-bold">* Required</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
                       setNewPartyName('');
                       setNewPartyPhone('');
                       setNewPartyGstin('');
+                      setNewPartyStateCode(businessState);
+                      setNewPartyError('');
                       setIsAddPartyOpen(true);
                     }}
-                    className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1"
+                    className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <UserPlus className="w-3 h-3" />
-                    <span>+ New Customer</span>
+                    <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>New Customer</span>
                   </button>
                 </div>
 
@@ -709,8 +867,13 @@ export default function NewInvoicePage() {
                         <div className="font-bold text-slate-900 truncate text-xs">
                           {selectedParty.name}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate flex items-center gap-2 mt-0.5">
-                          {selectedParty.phoneNumber && <span>📞 {selectedParty.phoneNumber}</span>}
+                        <div className="text-[11px] text-slate-600 truncate flex flex-wrap items-center gap-2 mt-0.5">
+                          {selectedParty.phoneNumber && (
+                            <span className="inline-flex items-center gap-1 font-mono">
+                              <Phone className="w-3 h-3" aria-hidden="true" />
+                              {selectedParty.phoneNumber}
+                            </span>
+                          )}
                           {selectedParty.gstin && <span>GST: {selectedParty.gstin}</span>}
                           <span
                             className={
@@ -812,12 +975,15 @@ export default function NewInvoicePage() {
 
               {/* Bill Date */}
               <div>
-                <label className="font-semibold text-slate-700 mb-1.5 block">Invoice Date</label>
+                <label htmlFor="pos-invoice-date" className="font-semibold text-slate-700 mb-1.5 block">
+                  Invoice Date
+                </label>
                 <input
+                  id="pos-invoice-date"
                   type="date"
                   value={invoiceDate}
                   onChange={(e) => setInvoiceDate(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full h-10 px-3 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
@@ -846,14 +1012,18 @@ export default function NewInvoicePage() {
                 )}
 
                 <div className="flex items-center justify-between pt-1 border-t border-slate-200">
-                  <span className="text-slate-600">Special Discount (₹):</span>
+                  <label htmlFor="pos-discount" className="text-slate-700 font-medium">
+                    Special Discount (₹):
+                  </label>
                   <input
+                    id="pos-discount"
                     type="number"
-                    step="1"
+                    min="0"
+                    step="0.01"
                     placeholder="0"
                     value={discountRupees}
                     onChange={(e) => setDiscountRupees(e.target.value)}
-                    className="w-24 h-7 text-right px-2 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold"
+                    className="w-24 h-8 text-right px-2 rounded-lg bg-white border border-slate-300 text-xs font-mono tabular-nums font-bold focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
 
@@ -874,21 +1044,35 @@ export default function NewInvoicePage() {
 
               {/* Payment Mode */}
               <div>
-                <label className="font-semibold text-slate-700 mb-1.5 block">Payment Mode</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['CASH', 'UPI', 'CREDIT'] as const).map((mode) => (
+                <span className="font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="Payment mode">
+                  {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'CREDIT'] as const).map((mode) => (
                     <button
                       key={mode}
                       type="button"
-                      onClick={() => setPaymentMode(mode)}
-                      className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all flex items-center justify-center gap-1.5 ${
+                      aria-pressed={paymentMode === mode}
+                      onClick={() => {
+                        setPaymentMode(mode);
+                        if (mode === 'CREDIT') {
+                          setAmountPaidRupees('0.00');
+                        }
+                      }}
+                      className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         paymentMode === mode
                           ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                       }`}
                     >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      <span>{mode === 'CREDIT' ? 'Udhar' : mode}</span>
+                      <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        {mode === 'CREDIT'
+                          ? 'Udhar'
+                          : mode === 'BANK_TRANSFER'
+                            ? 'Bank'
+                            : mode === 'CARD'
+                              ? 'Card'
+                              : mode}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -897,14 +1081,19 @@ export default function NewInvoicePage() {
               {/* Amount Paid (if Credit) */}
               {paymentMode === 'CREDIT' && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
-                  <label className="font-bold text-amber-900 block">Initial Cash Received (₹)</label>
+                  <label htmlFor="pos-credit-advance" className="font-bold text-amber-900 block">
+                    Initial Advance Received (₹)
+                  </label>
                   <input
+                    id="pos-credit-advance"
                     type="number"
+                    min="0"
+                    max={(totals.grandTotalPaise / 100).toFixed(2)}
                     step="0.01"
                     value={amountPaidRupees}
                     onChange={(e) => setAmountPaidRupees(e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-9 px-3 rounded-lg bg-white border border-amber-300 font-mono font-bold text-amber-900 text-xs"
+                    className="w-full h-9 px-3 rounded-lg bg-white border border-amber-300 font-mono tabular-nums font-bold text-amber-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
                   />
                   <div className="text-[11px] text-amber-800">
                     Remaining balance of{' '}
@@ -960,8 +1149,14 @@ export default function NewInvoicePage() {
         maxWidth="sm"
       >
         <form onSubmit={handleCreateCustomer} className="space-y-4">
+          {newPartyError && (
+            <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              {newPartyError}
+            </div>
+          )}
+
           <Input
-            label="Customer Name *"
+            label="Customer Name"
             placeholder="e.g. Ramesh Patel"
             value={newPartyName}
             onChange={(e) => setNewPartyName(e.target.value)}
@@ -971,6 +1166,7 @@ export default function NewInvoicePage() {
 
           <Input
             label="Phone Number"
+            type="tel"
             placeholder="9876543210"
             value={newPartyPhone}
             onChange={(e) => setNewPartyPhone(e.target.value)}
@@ -978,10 +1174,35 @@ export default function NewInvoicePage() {
 
           <Input
             label="GSTIN (Optional)"
+            maxLength={15}
             placeholder="24AAAAA0000A1Z5"
             value={newPartyGstin}
-            onChange={(e) => setNewPartyGstin(e.target.value.toUpperCase())}
+            onChange={(e) => {
+              const val = e.target.value.toUpperCase();
+              setNewPartyGstin(val);
+              if (val.length >= 2 && /^\d{2}$/.test(val.slice(0, 2))) {
+                setNewPartyStateCode(val.slice(0, 2));
+              }
+            }}
           />
+
+          <div>
+            <label htmlFor="pos-party-state" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              State (GST Place of Supply)
+            </label>
+            <select
+              id="pos-party-state"
+              value={newPartyStateCode}
+              onChange={(e) => setNewPartyStateCode(e.target.value)}
+              className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+            >
+              {INDIAN_STATES.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.code} — {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button
@@ -989,22 +1210,40 @@ export default function NewInvoicePage() {
               variant="outline"
               size="sm"
               onClick={() => setIsAddPartyOpen(false)}
+              disabled={isCreatingParty}
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm">
-              Save & Select
+            <Button type="submit" variant="primary" size="sm" isLoading={isCreatingParty}>
+              Save &amp; Select
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Modal 2: Print Engine (A4 / 58mm Thermal) */}
+      {/* Confirm Clear Cart */}
+      <ConfirmDialog
+        isOpen={isClearConfirmOpen}
+        onClose={() => setIsClearConfirmOpen(false)}
+        onConfirm={() => {
+          setCart([]);
+          setExpandedSerialIds([]);
+          setIsClearConfirmOpen(false);
+        }}
+        title="Clear all items from cart?"
+        description="This removes every item currently added to this draft bill. Saved invoices are unaffected."
+        confirmLabel="Clear Cart"
+        cancelLabel="Keep Items"
+        variant="danger"
+      />
+
+      {/* Modal 2: Print Engine (A4 / 80mm / 58mm Thermal) */}
       <InvoicePrintModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
         invoice={savedInvoice}
         business={business}
+        partyPhone={selectedParty?.phoneNumber}
       />
     </div>
   );
