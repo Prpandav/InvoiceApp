@@ -31,11 +31,13 @@ export const InventoryListScreen = ({ navigation }: any) => {
   );
 
   const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
       const matchesSearch =
-        !searchQuery ||
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.hsnSacCode.includes(searchQuery);
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.hsnSacCode.toLowerCase().includes(q) ||
+        Boolean(p.barcode && p.barcode.toLowerCase().includes(q));
 
       const matchesStock = !lowStockOnly || p.stockQuantity <= p.lowStockThreshold;
 
@@ -217,7 +219,7 @@ export const InventoryListScreen = ({ navigation }: any) => {
         </View>
       </View>
 
-      <Modal visible={isModalVisible} animationType="slide" transparent>
+      <Modal visible={isModalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
         <ProductForm
           onClose={() => setModalVisible(false)}
           onSuccess={() => {

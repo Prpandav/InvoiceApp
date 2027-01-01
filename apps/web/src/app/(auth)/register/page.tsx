@@ -84,7 +84,7 @@ export default function RegisterPage() {
       <div
         role="status"
         aria-live="polite"
-        className="min-h-dvh w-full flex items-center justify-center bg-slate-50"
+        className="min-h-dvh w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950"
       >
         <Loader2 className="w-7 h-7 animate-spin text-blue-600" aria-hidden="true" />
       </div>
@@ -92,7 +92,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-dvh w-full flex bg-white">
+    <div className="min-h-dvh w-full flex bg-white dark:bg-slate-950">
       {/* Left Feature Pane (Desktop Only) */}
       <div className="hidden lg:flex lg:w-1/2 bg-slate-900 text-white flex-col justify-between p-12 relative overflow-hidden">
         <div
@@ -116,7 +116,7 @@ export default function RegisterPage() {
             <div className="text-xl font-bold tracking-tight text-white leading-tight">
               InvoiceApp
             </div>
-            <span className="text-[11px] text-blue-400 font-semibold tracking-wider uppercase">
+            <span className="text-xs text-blue-400 font-medium tracking-wide">
               GST &amp; Khata Suite
             </span>
           </div>
@@ -161,20 +161,20 @@ export default function RegisterPage() {
               <Receipt className="w-5 h-5 text-white" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-lg font-bold tracking-tight text-slate-900 leading-tight">
+              <div className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
                 InvoiceApp
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold tracking-wider uppercase">
+              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium tracking-wide">
                 GST &amp; Khata Suite
               </span>
             </div>
           </Link>
 
           <div className="text-center sm:text-left">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               Create your store account
             </h1>
-            <p className="text-xs text-slate-600 mt-1.5">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
               Set up your business workspace to begin billing.
             </p>
           </div>
@@ -182,7 +182,7 @@ export default function RegisterPage() {
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium leading-relaxed"
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300 font-medium leading-relaxed"
             >
               {error}
             </div>
@@ -261,12 +261,12 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <div className="pt-4 text-center border-t border-slate-100">
-            <p className="text-xs text-slate-600">
+          <div className="pt-4 text-center border-t border-slate-100 dark:border-slate-800">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               Already have an account?{' '}
               <Link
                 href="/login"
-                className="font-bold text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline underline-offset-2"
               >
                 Sign in here
               </Link>

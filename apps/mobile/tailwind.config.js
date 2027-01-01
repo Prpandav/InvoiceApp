@@ -30,8 +30,8 @@ module.exports = {
           light: '#ECFDF5',   // Emerald-50 Badge Fill
         },
         danger: {
-          DEFAULT: '#DC2626', // Red-600 (Overdue/Void)
-          light: '#FEF2F2',   // Red-50 Badge Fill
+          DEFAULT: '#E11D48', // Rose-600 (Unified with Web)
+          light: '#FFF1F2',   // Rose-50 Badge Fill
         },
         warning: {
           DEFAULT: '#D97706', // Amber-600 (Unpaid/Alert)

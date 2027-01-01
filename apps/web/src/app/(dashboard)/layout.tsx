@@ -8,20 +8,21 @@ import { useAuth } from '@/context/AuthContext';
 import { StoreProvider, useStoreContext } from '@/context/StoreContext';
 import { Loader2 } from 'lucide-react';
 
+import { SkeletonCard, SkeletonTable } from '@/components/ui/Skeleton';
+
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const { isLoading } = useStoreContext();
 
   if (isLoading) {
     return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="h-full w-full flex items-center justify-center py-20 min-h-[50vh]"
-      >
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600" aria-hidden="true" />
-          <span className="text-xs font-semibold text-slate-600">Syncing store records...</span>
+      <div role="status" aria-live="polite" aria-label="Syncing store records" className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
+        <SkeletonTable rows={6} cols={5} />
       </div>
     );
   }
@@ -48,11 +49,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div
         role="status"
         aria-live="polite"
-        className="h-dvh w-full flex items-center justify-center bg-slate-50"
+        className="h-dvh w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950"
       >
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600" aria-hidden="true" />
-          <span className="text-xs font-semibold text-slate-600">Loading InvoiceApp Workspace...</span>
+          <Loader2 className="w-8 h-8 animate-spin text-blue-600 dark:text-blue-400" aria-hidden="true" />
+          <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Loading InvoiceApp Workspace...</span>
         </div>
       </div>
     );
@@ -71,7 +72,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         Skip to main content
       </a>
 
-      <div className="flex h-dvh w-full overflow-hidden bg-slate-50 print:block print:h-auto print:overflow-visible print:bg-white">
+      <div className="flex h-dvh w-full overflow-hidden bg-slate-50 dark:bg-slate-950 transition-colors print:block print:h-auto print:overflow-visible print:bg-white">
         {/* Persistent Desktop Sidebar + Mobile Off-Canvas Drawer */}
         <Sidebar isMobileOpen={isMobileMenuOpen} onCloseMobile={handleCloseMobile} />
 

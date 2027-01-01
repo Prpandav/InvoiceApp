@@ -14,6 +14,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
+import { Pagination } from '@/components/ui/Pagination';
 import { useStoreData } from '@/hooks/useStoreData';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -42,6 +43,8 @@ export default function ExpensesPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   // Modal State
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
@@ -78,6 +81,11 @@ export default function ExpensesPage() {
       return matchesCategory && matchesSearch;
     });
   }, [expenseTransactions, selectedCategoryFilter, searchQuery]);
+
+  const paginatedExpenses = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredExpenses.slice(start, start + pageSize);
+  }, [filteredExpenses, page, pageSize]);
 
   // Aggregate Metrics (local/IST safe)
   const todayIso = getLocalIsoDate();
@@ -173,14 +181,14 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Wallet className="w-6 h-6 text-rose-600" />
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+            <Wallet className="w-6 h-6 text-rose-600 dark:text-rose-400" />
             <span>Store Expenses</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Track daily operating costs, utility bills, tea & snacks, and staff salaries.
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Track daily operating costs, utility bills, tea &amp; snacks, and staff salaries.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -211,17 +219,17 @@ export default function ExpensesPage() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Today&apos;s Expenses</span>
-              <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Today&apos;s Expenses</span>
+              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                 <TrendingDown className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3">
-              <span className="text-2xl font-black text-slate-900 tracking-tight font-mono">
+              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums">
                 {formatRupees(todayExpensesPaise)}
               </span>
             </div>
-            <div className="mt-2 text-xs text-slate-600 font-medium">
+            <div className="mt-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
               {expenseTransactions.filter((t) => isSameLocalDate(t.date, todayIso)).length} expense entries recorded today
             </div>
           </CardContent>
@@ -230,17 +238,17 @@ export default function ExpensesPage() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">This Month&apos;s Total</span>
-              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">This Month&apos;s Total</span>
+              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                 <Calendar className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3">
-              <span className="text-2xl font-black text-slate-900 tracking-tight font-mono">
+              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums">
                 {formatRupees(monthExpensesPaise)}
               </span>
             </div>
-            <div className="mt-2 text-xs text-slate-500 font-medium">
+            <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
               Operating outflow for current month
             </div>
           </CardContent>
@@ -249,17 +257,17 @@ export default function ExpensesPage() {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Top Spending Area</span>
-              <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Top Spending Area</span>
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                 <Tag className="w-5 h-5" />
               </div>
             </div>
             <div className="mt-3">
-              <span className="text-xl font-black text-slate-900 tracking-tight">
+              <span className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                 {topCategory.category}
               </span>
             </div>
-            <div className="mt-2 text-xs text-slate-500 font-medium font-mono">
+            <div className="mt-2 text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
               {topCategory.totalPaise > 0 ? formatRupees(topCategory.totalPaise) : 'No expenses'}
             </div>
           </CardContent>
@@ -272,11 +280,14 @@ export default function ExpensesPage() {
           {/* Category Filter Pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
-              onClick={() => setSelectedCategoryFilter('ALL')}
+              onClick={() => {
+                setSelectedCategoryFilter('ALL');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 selectedCategoryFilter === 'ALL'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               All
@@ -284,11 +295,14 @@ export default function ExpensesPage() {
             {EXPENSE_CATEGORIES.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setSelectedCategoryFilter(cat)}
+                onClick={() => {
+                  setSelectedCategoryFilter(cat);
+                  setPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   selectedCategoryFilter === cat
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {cat}
@@ -306,8 +320,11 @@ export default function ExpensesPage() {
               aria-label="Search expenses"
               placeholder="Search expenses..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-10 pl-9 pr-3 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
             />
           </div>
         </CardHeader>
@@ -316,45 +333,45 @@ export default function ExpensesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   <th className="px-6 py-3.5">Ref #</th>
                   <th className="px-6 py-3.5">Date</th>
-                  <th className="px-6 py-3.5">Category & Details</th>
+                  <th className="px-6 py-3.5">Category &amp; Details</th>
                   <th className="px-6 py-3.5">Payment Mode</th>
                   <th className="px-6 py-3.5 text-right">Amount Spent</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {filteredExpenses.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="text-center py-12 text-slate-400">
-                      <Wallet className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="font-semibold text-slate-600">No expenses found</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <Wallet className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                      <p className="font-semibold text-slate-600 dark:text-slate-300">No expenses found</p>
+                      <p className="text-xs text-slate-400 mt-1">
                         Record daily expenses to track your operating budget.
                       </p>
                     </td>
                   </tr>
                 ) : (
-                  filteredExpenses.map((t) => (
-                    <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-6 py-3.5 font-bold font-mono text-rose-600">
+                  paginatedExpenses.map((t) => (
+                    <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors">
+                      <td className="px-6 py-3.5 font-semibold font-mono text-rose-600 dark:text-rose-400">
                         {t.invoiceNumber || t.id}
                       </td>
-                      <td className="px-6 py-3.5 text-slate-500 font-medium whitespace-nowrap">
+                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatDisplayDate(t.date)}
                       </td>
                       <td className="px-6 py-3.5">
-                        <div className="font-bold text-slate-900">
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
                           {t.voidReason || 'Expense'}
                         </div>
                       </td>
                       <td className="px-6 py-3.5">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 font-mono text-[10px] font-bold text-slate-700">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
                           {t.paymentMode}
                         </span>
                       </td>
-                      <td className="px-6 py-3.5 text-right font-black font-mono text-slate-900">
+                      <td className="px-6 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                         {formatRupees(t.grandTotal)}
                       </td>
                     </tr>
@@ -363,6 +380,16 @@ export default function ExpensesPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filteredExpenses.length}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -374,16 +401,16 @@ export default function ExpensesPage() {
         description="Log day-to-day operating expenses for cash reconciliation"
         maxWidth="md"
       >
-        <form onSubmit={handleSaveExpense} className="space-y-4 text-xs">
+        <form onSubmit={handleSaveExpense} className="space-y-4 text-sm">
           {formError && (
-            <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium">
+            <div role="alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 font-medium">
               {formError}
             </div>
           )}
 
           {/* Category Pills Grid */}
           <div>
-            <label className="text-xs font-bold text-slate-700 uppercase mb-2 block">
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2 block">
               Expense Category *
             </label>
             <div className="flex flex-wrap gap-2">
@@ -397,7 +424,7 @@ export default function ExpensesPage() {
                     className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all ${
                       isSelected
                         ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     {cat}
@@ -422,7 +449,7 @@ export default function ExpensesPage() {
 
           {/* Payment Mode */}
           <div>
-            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">Payment Mode</span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment mode">
               {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const).map((mode) => (
                 <button
@@ -433,7 +460,7 @@ export default function ExpensesPage() {
                   className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     paymentMode === mode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   {mode === 'BANK_TRANSFER' ? 'Bank' : mode === 'CARD' ? 'Card' : mode}
@@ -450,7 +477,7 @@ export default function ExpensesPage() {
             onChange={(e) => setNotes(e.target.value)}
           />
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <Button
               type="button"
               variant="outline"

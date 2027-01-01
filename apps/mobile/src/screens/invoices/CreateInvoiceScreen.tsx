@@ -188,7 +188,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
         0,
         taxRate,
         activeBusiness?.stateCode || '24',
-        selectedParty?.stateCode || '24'
+        selectedParty?.stateCode || activeBusiness?.stateCode || '24'
       );
       subtotal += lineTax.taxableBasePaise || 0;
       if (isInterState) {
@@ -222,7 +222,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
         0,
         i.taxRate,
         activeBusiness?.stateCode || '24',
-        selectedParty?.stateCode || '24'
+        selectedParty?.stateCode || activeBusiness?.stateCode || '24'
       );
       grand += taxCalc.grandTotalPaise || i.unitPricePaise * i.quantity;
     });
@@ -311,9 +311,14 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
   };
 
   const filteredProducts = useMemo(() => {
-    if (!productSearch.trim()) return products;
-    const q = productSearch.toLowerCase();
-    return products.filter((p) => p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(q)));
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        Boolean(p.barcode && p.barcode.toLowerCase().includes(q)) ||
+        Boolean(p.hsnSacCode && p.hsnSacCode.toLowerCase().includes(q))
+    );
   }, [products, productSearch]);
 
   const filteredParties = useMemo(() => {
@@ -579,7 +584,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
       </View>
 
       {/* Select Customer Modal with Search & Add Customer Shortcut */}
-      <Modal visible={partyModalVisible} animationType="slide" transparent>
+      <Modal visible={partyModalVisible} animationType="slide" transparent onRequestClose={() => setPartyModalVisible(false)}>
         <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
           <View
             className="bg-white p-5 rounded-t-3xl md:rounded-3xl w-full md:max-w-lg shadow-2xl overflow-hidden flex-col"
@@ -667,7 +672,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
       </Modal>
 
       {/* Select Product Modal with Search */}
-      <Modal visible={productModalVisible} animationType="slide" transparent>
+      <Modal visible={productModalVisible} animationType="slide" transparent onRequestClose={() => setProductModalVisible(false)}>
         <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
           <View
             className="bg-white p-5 rounded-t-3xl md:rounded-3xl w-full md:max-w-xl shadow-2xl overflow-hidden flex-col"
@@ -686,7 +691,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
               <TextInput
                 value={productSearch}
                 onChangeText={setProductSearch}
-                placeholder="Search item name or barcode..."
+                placeholder="Search item name, barcode, or HSN..."
                 placeholderTextColor="#94A3B8"
                 className="flex-1 ml-2 text-sm text-slate-900 font-medium"
               />
@@ -699,6 +704,17 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
               keyExtractor={(p) => p.id}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={
+                <View className="py-12 items-center justify-center">
+                  <Ionicons name="cube-outline" size={32} color="#94a3b8" />
+                  <Text className="text-sm font-bold text-slate-700 mt-2">
+                    No matching products
+                  </Text>
+                  <Text className="text-xs text-slate-500 mt-1 text-center">
+                    Try a different name, barcode, or HSN code.
+                  </Text>
+                </View>
+              }
               renderItem={({ item }) => {
                 const isOutOfStock = item.stockQuantity <= 0;
                 return (
@@ -711,7 +727,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
                       <View className="flex-row items-center">
                         <Text className="font-bold text-sm text-slate-900">{item.name}</Text>
                         {isOutOfStock && (
-                          <View className="ml-2 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded">
+                          <View className="ml-2 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
                             <Text className="text-[10px] font-black text-rose-600">0 Left</Text>
                           </View>
                         )}
@@ -730,7 +746,7 @@ export const CreateInvoiceScreen = ({ navigation, route }: any) => {
       </Modal>
 
       {/* Quick Add Customer Modal */}
-      <Modal visible={partyFormModalVisible} animationType="slide" transparent>
+      <Modal visible={partyFormModalVisible} animationType="slide" transparent onRequestClose={() => setPartyFormModalVisible(false)}>
         <PartyForm
           defaultType="CUSTOMER"
           onClose={() => setPartyFormModalVisible(false)}

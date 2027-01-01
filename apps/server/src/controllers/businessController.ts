@@ -1,8 +1,8 @@
-import { Response } from 'express';
+import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { prisma } from '../config/database';
 
-export const createBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+export const createBusinessProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user?.userId;
     
@@ -35,12 +35,11 @@ export const createBusinessProfile = async (req: AuthRequest, res: Response): Pr
     // CRITICAL FIX: Return raw object for mobile app context parity
     res.status(201).json({business});
   } catch (error) {
-    console.error('Business Profile Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    next(error);
   }
 };
 
-export const getMyBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+export const getMyBusinessProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user?.userId;
     
@@ -61,13 +60,12 @@ export const getMyBusinessProfile = async (req: AuthRequest, res: Response): Pro
 
     res.status(200).json(business);
   } catch (error) {
-    console.error('Fetch Business Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    next(error);
   }
 };
 
 // CRITICAL ADDITION: Required by the mobile app's Settings screen to save updates
-export const updateBusinessProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+export const updateBusinessProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user?.userId;
     const { id } = req.params;
@@ -109,13 +107,12 @@ export const updateBusinessProfile = async (req: AuthRequest, res: Response): Pr
 
     res.status(200).json(updatedBusiness);
   } catch (error) {
-    console.error('Update Business Error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    next(error);
   }
 };
 
 // Fetch all businesses for the authenticated user
-export const getUserBusinesses = async (req: AuthRequest, res: Response) => {
+export const getUserBusinesses = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.userId;
     if (!userId) {
@@ -130,7 +127,6 @@ export const getUserBusinesses = async (req: AuthRequest, res: Response) => {
     // Returns exactly what the mobile app expects: { businesses: [...] }
     res.status(200).json({ businesses });
   } catch (error) {
-    console.error('Fetch businesses error:', error);
-    res.status(500).json({ error: 'Failed to fetch businesses' });
+    next(error);
   }
 };

@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { SlideOver } from '@/components/ui/SlideOver';
+import { Pagination } from '@/components/ui/Pagination';
 import { InvoicePrintModal } from '@/components/invoice/InvoicePrintModal';
 import { useToast } from '@/components/ui/Toast';
 import { useStoreData } from '@/hooks/useStoreData';
@@ -58,6 +59,8 @@ export default function InvoicesPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus | 'VOIDED'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [selectedInvoice, setSelectedInvoice] = useState<Transaction | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
@@ -95,6 +98,11 @@ export default function InvoicesPage() {
       return matchesStatus && matchesSearch;
     });
   }, [transactions, statusFilter, searchQuery]);
+
+  const paginatedTransactions = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredTransactions.slice(start, start + pageSize);
+  }, [filteredTransactions, page, pageSize]);
 
   // CSV Export (RFC 4180 + formula-injection safe)
   const handleExportCSV = () => {
@@ -216,12 +224,12 @@ export default function InvoicesPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Invoices & Sales Ledger
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            Invoices &amp; Sales Ledger
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Real-time multi-device ledger, tax breakdown, and customer receipts.
           </p>
         </div>
@@ -251,7 +259,7 @@ export default function InvoicesPage() {
           <div
             role="tablist"
             aria-label="Filter invoices by status"
-            className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar max-w-full"
+            className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto no-scrollbar max-w-full"
           >
             {STATUS_TABS.map((tab) => (
               <button
@@ -259,11 +267,14 @@ export default function InvoicesPage() {
                 type="button"
                 role="tab"
                 aria-selected={statusFilter === tab}
-                onClick={() => setStatusFilter(tab)}
+                onClick={() => {
+                  setStatusFilter(tab);
+                  setPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   statusFilter === tab
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {tab === 'ALL' ? 'All Invoices' : tab}
@@ -273,7 +284,7 @@ export default function InvoicesPage() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none">
               <Search className="w-4 h-4" aria-hidden="true" />
             </div>
             <input
@@ -281,8 +292,11 @@ export default function InvoicesPage() {
               aria-label="Search invoices by bill number or customer"
               placeholder="Search by bill #, customer..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-10 pl-9 pr-3 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
             />
           </div>
         </CardHeader>
@@ -291,7 +305,7 @@ export default function InvoicesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   <th className="px-6 py-3.5">Invoice #</th>
                   <th className="px-6 py-3.5">Date</th>
                   <th className="px-6 py-3.5">Customer Name</th>
@@ -302,35 +316,35 @@ export default function InvoicesPage() {
                   <th className="px-6 py-3.5 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {filteredTransactions.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="text-center py-12 text-slate-400">
-                      <Receipt className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="font-semibold text-slate-600">No invoices found</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <Receipt className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                      <p className="font-semibold text-slate-600 dark:text-slate-300">No invoices found</p>
+                      <p className="text-xs text-slate-400 mt-1">
                         Try adjusting your search query or status filter.
                       </p>
                     </td>
                   </tr>
                 ) : (
-                  filteredTransactions.map((t) => {
+                  paginatedTransactions.map((t) => {
                     const totalTaxPaise =
                       (t.cgstAmount || 0) + (t.sgstAmount || 0) + (t.igstAmount || 0);
 
                     return (
-                      <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-6 py-3.5 font-bold font-mono text-blue-600">
+                      <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors">
+                        <td className="px-6 py-3.5 font-semibold font-mono text-blue-600 dark:text-blue-400">
                           {t.invoiceNumber || t.id}
                         </td>
-                        <td className="px-6 py-3.5 text-slate-500 font-medium whitespace-nowrap">
+                        <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           {formatDisplayDate(t.date)}
                         </td>
-                        <td className="px-6 py-3.5 font-bold text-slate-900">
+                        <td className="px-6 py-3.5 font-medium text-slate-900 dark:text-slate-100">
                           {t.partyName || 'Cash Customer'}
                         </td>
                         <td className="px-6 py-3.5">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 font-mono text-[10px] font-bold text-slate-700">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-xs font-medium text-slate-700 dark:text-slate-300">
                             {t.paymentMode}
                           </span>
                         </td>
@@ -351,10 +365,10 @@ export default function InvoicesPage() {
                             </Badge>
                           )}
                         </td>
-                        <td className="px-6 py-3.5 text-right font-mono text-slate-500">
+                        <td className="px-6 py-3.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
                           {formatRupees(totalTaxPaise)}
                         </td>
-                        <td className="px-6 py-3.5 text-right font-black text-slate-900">
+                        <td className="px-6 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                           {formatRupees(t.grandTotal)}
                         </td>
                         <td className="px-6 py-3.5 text-center">
@@ -363,7 +377,7 @@ export default function InvoicesPage() {
                               type="button"
                               onClick={() => setSelectedInvoice(t)}
                               aria-label={`Inspect invoice ${t.invoiceNumber || t.id}`}
-                              className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
                               title="Inspect invoice details"
                             >
                               <Eye className="w-4 h-4" aria-hidden="true" />
@@ -372,7 +386,7 @@ export default function InvoicesPage() {
                               type="button"
                               onClick={() => handleWhatsAppShare(t)}
                               aria-label={`Share invoice ${t.invoiceNumber || t.id} on WhatsApp`}
-                              className="p-2 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500/40 transition-colors cursor-pointer"
+                              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500/40 transition-colors cursor-pointer"
                               title="Share on WhatsApp"
                             >
                               <Share2 className="w-4 h-4" aria-hidden="true" />
@@ -386,6 +400,16 @@ export default function InvoicesPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filteredTransactions.length}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -402,8 +426,8 @@ export default function InvoicesPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-                leftIcon={<Ban className="w-4 h-4 text-rose-600" />}
+                className="text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800/70 hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:text-rose-700 dark:hover:text-rose-300"
+                leftIcon={<Ban className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
                 onClick={() => {
                   setVoidReason('');
                   setIsVoidModalOpen(true);
@@ -453,27 +477,27 @@ export default function InvoicesPage() {
           <div className="space-y-6">
             {/* Prominent Banner if Voided */}
             {Boolean(selectedInvoice.isVoided) && (
-              <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-1">
-                <div className="font-black flex items-center gap-1.5 text-rose-700 uppercase tracking-wide">
+              <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-900 dark:text-rose-200 space-y-1">
+                <div className="font-semibold flex items-center gap-1.5 text-rose-700 dark:text-rose-300 uppercase tracking-wide text-xs">
                   <Ban className="w-4 h-4" />
                   <span>Invoice Voided / Cancelled</span>
                 </div>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   Reason:{' '}
-                  <strong className="text-slate-900">
+                  <strong className="text-slate-900 dark:text-slate-100">
                     {selectedInvoice.voidReason || 'No reason specified'}
                   </strong>
                 </p>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Stock was restored and ledger balances were reversed.
                 </p>
               </div>
             )}
 
             {/* Status & Timestamp Header */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/80 flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Payment Status
                 </span>
                 <div className="mt-1">
@@ -495,25 +519,25 @@ export default function InvoicesPage() {
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Bill Date
                 </span>
-                <span className="text-xs font-bold text-slate-900 mt-0.5 block">
+                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 block">
                   {formatDisplayDate(selectedInvoice.date)}
                 </span>
               </div>
             </div>
 
             {/* Customer Details */}
-            <div className="p-4 rounded-xl border border-slate-200/70 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                <FileText className="w-4 h-4 text-blue-600" />
+            <div className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-700/80 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 <span>Billed To</span>
               </div>
-              <div className="text-sm font-black text-slate-900">
+              <div className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {selectedInvoice.partyName || 'Cash Customer'}
               </div>
-              <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
+              <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1">
                 <div className="flex items-center gap-1">
                   <CreditCard className="w-3.5 h-3.5" />
                   <span>Mode: {selectedInvoice.paymentMode}</span>
@@ -527,18 +551,18 @@ export default function InvoicesPage() {
 
             {/* Itemized Table */}
             <div>
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
+              <h4 className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">
                 Purchased Items
               </h4>
-              <div className="border border-slate-200/80 rounded-xl overflow-x-auto">
+              <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-x-auto">
                 {!selectedInvoice.items || selectedInvoice.items.length === 0 ? (
-                  <div className="py-5 px-4 text-center text-xs text-slate-600">
+                  <div className="py-5 px-4 text-center text-sm text-slate-600 dark:text-slate-400">
                     No itemized line records attached to this bill summary.
                   </div>
                 ) : (
-                <table className="w-full text-xs text-left min-w-[440px]">
+                <table className="w-full text-sm text-left min-w-[440px]">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase">
+                    <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       <th className="py-2.5 px-3">Product</th>
                       <th className="py-2.5 px-2 text-center">HSN</th>
                       <th className="py-2.5 px-2 text-center">Qty</th>
@@ -546,28 +570,28 @@ export default function InvoicesPage() {
                       <th className="py-2.5 px-3 text-right">Total</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {selectedInvoice.items.map((item, idx) => (
                       <tr key={item.id || `${item.productId || 'item'}-${idx}`}>
-                        <td className="py-2.5 px-3 font-semibold text-slate-900">
+                        <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
                           <div>{item.productName}</div>
                           {(item.serialNumber || item.warrantyPeriod) && (
-                            <div className="text-[11px] text-slate-500 font-mono font-normal">
+                            <div className="text-xs text-slate-500 dark:text-slate-400 font-mono font-normal">
                               {item.serialNumber && `SN: ${item.serialNumber} `}
                               {item.warrantyPeriod && `War: ${item.warrantyPeriod}`}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-mono text-slate-500 text-[11px]">
+                        <td className="py-2.5 px-2 text-center font-mono text-slate-500 dark:text-slate-400 text-xs">
                           {item.hsnSacCode || '—'}
                         </td>
-                        <td className="py-2.5 px-2 text-center font-bold font-mono tabular-nums text-slate-800">
+                        <td className="py-2.5 px-2 text-center font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                           {item.quantity}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-700 font-mono tabular-nums">
+                        <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-300 tabular-nums">
                           {formatRupees(item.unitPrice)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-bold text-slate-900 font-mono tabular-nums">
+                        <td className="py-2.5 px-3 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                           {formatRupees(item.total)}
                         </td>
                       </tr>
@@ -579,40 +603,40 @@ export default function InvoicesPage() {
             </div>
 
             {/* Tax Computation Summary */}
-            <div className="p-4 rounded-xl bg-slate-900 text-white space-y-2 text-xs">
+            <div className="p-4 rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white space-y-2 text-sm">
               <div className="flex justify-between text-slate-300">
                 <span>Taxable Subtotal:</span>
-                <span className="font-mono">{formatRupees(selectedInvoice.subtotal)}</span>
+                <span className="tabular-nums">{formatRupees(selectedInvoice.subtotal)}</span>
               </div>
               <div className="flex justify-between text-slate-300">
                 <span>CGST (Central Tax):</span>
-                <span className="font-mono">{formatRupees(selectedInvoice.cgstAmount || 0)}</span>
+                <span className="tabular-nums">{formatRupees(selectedInvoice.cgstAmount || 0)}</span>
               </div>
               <div className="flex justify-between text-slate-300">
                 <span>SGST (State Tax):</span>
-                <span className="font-mono">{formatRupees(selectedInvoice.sgstAmount || 0)}</span>
+                <span className="tabular-nums">{formatRupees(selectedInvoice.sgstAmount || 0)}</span>
               </div>
               {selectedInvoice.igstAmount > 0 && (
                 <div className="flex justify-between text-slate-300">
                   <span>IGST (Integrated Tax):</span>
-                  <span className="font-mono">{formatRupees(selectedInvoice.igstAmount)}</span>
+                  <span className="tabular-nums">{formatRupees(selectedInvoice.igstAmount)}</span>
                 </div>
               )}
-              <div className="border-t border-slate-700 pt-2 flex justify-between font-black text-sm text-white">
+              <div className="border-t border-slate-700 pt-2 flex justify-between font-bold text-base text-white">
                 <span>Grand Total:</span>
-                <span className="text-blue-400 font-mono text-base">
+                <span className="text-blue-400 tabular-nums text-lg">
                   {formatRupees(selectedInvoice.grandTotal)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400 text-[11px] pt-1 border-t border-slate-800">
+              <div className="flex justify-between text-slate-400 text-xs pt-1 border-t border-slate-800">
                 <span>Paid Amount:</span>
-                <span className="text-emerald-400 font-mono font-bold">
+                <span className="text-emerald-400 tabular-nums font-semibold">
                   {formatRupees(selectedInvoice.paidAmount || 0)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400 text-[11px]">
+              <div className="flex justify-between text-slate-400 text-xs">
                 <span>Balance Due:</span>
-                <span className={`font-mono font-bold ${selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0) > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                <span className={`tabular-nums font-semibold ${selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0) > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
                   {formatRupees(Math.max(0, selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0)))}
                 </span>
               </div>
@@ -620,8 +644,8 @@ export default function InvoicesPage() {
 
             {/* Payment & Installment Timeline */}
             <div>
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2 flex items-center justify-between">
-                <span>Payment & Udhar History</span>
+              <h4 className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                <span>Payment &amp; Udhar History</span>
                 <Badge
                   variant={
                     selectedInvoice.isVoided
@@ -636,16 +660,16 @@ export default function InvoicesPage() {
                   {selectedInvoice.isVoided ? 'VOIDED' : selectedInvoice.status}
                 </Badge>
               </h4>
-              <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/70 space-y-2 text-xs">
-                <div className="flex justify-between items-center text-slate-600">
+              <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5 bg-slate-50/70 dark:bg-slate-800/60 space-y-2.5 text-sm">
+                <div className="flex justify-between items-center text-slate-600 dark:text-slate-400">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
                     <div>
-                      <span className="font-semibold text-slate-900">Initial Advance / Counter</span>
-                      <span className="text-[10px] text-slate-400 block">{formatDisplayDate(selectedInvoice.date)}</span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100">Initial Advance / Counter</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 block">{formatDisplayDate(selectedInvoice.date)}</span>
                     </div>
                   </div>
-                  <span className="font-mono font-bold text-slate-900">
+                  <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {formatRupees(
                       Math.max(
                         0,
@@ -658,23 +682,23 @@ export default function InvoicesPage() {
 
                 {selectedInvoice.settlements && selectedInvoice.settlements.length > 0 && (
                   selectedInvoice.settlements.map((s, idx) => (
-                    <div key={idx} className="flex justify-between items-center text-slate-600 pt-2 border-t border-slate-200/60">
+                    <div key={idx} className="flex justify-between items-center text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200/60 dark:border-slate-700/70">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                         <div>
-                          <span className="font-semibold text-emerald-900">Settlement #{idx + 1} ({s.paymentMode})</span>
-                          <span className="text-[10px] text-slate-400 block">{formatDisplayDate(s.date)}</span>
+                          <span className="font-medium text-emerald-800 dark:text-emerald-300">Settlement #{idx + 1} ({s.paymentMode})</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400 block">{formatDisplayDate(s.date)}</span>
                         </div>
                       </div>
-                      <span className="font-mono font-bold text-emerald-600">
+                      <span className="tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">
                         +{formatRupees(s.amount)}
                       </span>
                     </div>
                   ))
                 )}
 
-                <div className="pt-2 border-t border-slate-200 flex justify-between font-bold">
-                  <span className="text-slate-700">Remaining Balance Due:</span>
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-bold">
+                  <span className="text-slate-700 dark:text-slate-300">Remaining Balance Due:</span>
                   <span
                     className={`font-mono ${
                       selectedInvoice.grandTotal - (selectedInvoice.paidAmount || 0) > 0
@@ -710,9 +734,9 @@ export default function InvoicesPage() {
         description={`Cancellation for invoice ${selectedInvoice?.invoiceNumber || selectedInvoice?.id}`}
         maxWidth="md"
       >
-        <form onSubmit={handleConfirmVoid} className="space-y-4 text-xs">
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <form onSubmit={handleConfirmVoid} className="space-y-4 text-sm">
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-200 flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold block">Important Notice</span>
               <span>
@@ -731,7 +755,7 @@ export default function InvoicesPage() {
             autoFocus
           />
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <Button
               type="button"
               variant="outline"
@@ -760,10 +784,10 @@ export default function InvoicesPage() {
         description={`Settle bill ${selectedInvoice?.invoiceNumber || selectedInvoice?.id} for ${selectedInvoice?.partyName || 'Customer'}`}
         maxWidth="sm"
       >
-        <form onSubmit={handleConfirmSettle} className="space-y-4 text-xs">
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center">
-            <span className="text-slate-500 font-medium">Pending Bill Balance:</span>
-            <span className="font-mono font-black text-sm text-rose-600">
+        <form onSubmit={handleConfirmSettle} className="space-y-4 text-sm">
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-between items-center">
+            <span className="text-slate-600 dark:text-slate-400 font-medium">Pending Bill Balance:</span>
+            <span className="tabular-nums font-bold text-base text-rose-600 dark:text-rose-400">
               {formatRupees(
                 (selectedInvoice?.grandTotal || 0) - (selectedInvoice?.paidAmount || 0)
               )}
@@ -788,7 +812,7 @@ export default function InvoicesPage() {
           />
 
           <div>
-            <span className="text-xs font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">Payment Mode</span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment mode">
               {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'] as const).map((mode) => (
                 <button
@@ -799,7 +823,7 @@ export default function InvoicesPage() {
                   className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
                     settlePaymentMode === mode
                       ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                   }`}
                 >
                   {mode === 'BANK_TRANSFER' ? 'Bank' : mode === 'CARD' ? 'Card' : mode}
@@ -808,7 +832,7 @@ export default function InvoicesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
             <Button
               type="button"
               variant="outline"

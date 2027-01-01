@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Menu, Plus, RefreshCw, WifiOff, CheckCircle2 } from 'lucide-react';
 import { Breadcrumbs } from './Breadcrumbs';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useStoreContext } from '@/context/StoreContext';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +38,7 @@ export function Header({ onOpenMobileMenu, isMobileMenuOpen }: HeaderProps) {
         : 'synced';
 
   return (
-    <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0 print:hidden">
+    <header className="h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 shrink-0 print:hidden transition-colors">
       {/* Left: Mobile menu toggle + Breadcrumbs */}
       <div className="flex items-center gap-3 min-w-0">
         <button
@@ -45,7 +46,7 @@ export function Header({ onOpenMobileMenu, isMobileMenuOpen }: HeaderProps) {
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
           aria-expanded={isMobileMenuOpen}
-          className="md:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer shrink-0"
+          className="md:hidden p-2 -ml-1 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer shrink-0"
         >
           <Menu className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -55,7 +56,9 @@ export function Header({ onOpenMobileMenu, isMobileMenuOpen }: HeaderProps) {
       </div>
 
       {/* Right Actions */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <ThemeToggle />
+
         {/* Live Sync Status Button */}
         <button
           type="button"
@@ -73,12 +76,13 @@ export function Header({ onOpenMobileMenu, isMobileMenuOpen }: HeaderProps) {
           className={cn(
             'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer disabled:cursor-wait focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40',
             syncState === 'synced' &&
-              'bg-emerald-50 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/80',
-            syncState === 'syncing' && 'bg-blue-50 border-blue-200/80 text-blue-700',
+              'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/80 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/60',
+            syncState === 'syncing' &&
+              'bg-blue-50 dark:bg-blue-950/60 border-blue-200/80 dark:border-blue-800/70 text-blue-700 dark:text-blue-300',
             syncState === 'offline' &&
-              'bg-amber-50 border-amber-200/80 text-amber-800 hover:bg-amber-100/80',
+              'bg-amber-50 dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-800/70 text-amber-800 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-900/60',
             syncState === 'error' &&
-              'bg-rose-50 border-rose-200/80 text-rose-700 hover:bg-rose-100/80'
+              'bg-rose-50 dark:bg-rose-950/60 border-rose-200/80 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 hover:bg-rose-100/80 dark:hover:bg-rose-900/60'
           )}
         >
           {syncState === 'syncing' ? (

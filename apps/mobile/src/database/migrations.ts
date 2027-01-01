@@ -152,6 +152,17 @@ export const migrations: { version: number; up: (db: SQLite.SQLiteDatabase) => v
       `);
     },
   },
+  {
+    version: 3,
+    up: (db) => {
+      // Persist in-place Udhar installment settlement history across sync cycles
+      try {
+        db.execSync(`ALTER TABLE transactions ADD COLUMN settlements TEXT DEFAULT '[]';`);
+      } catch {
+        // Column may already exist on upgraded dev builds
+      }
+    },
+  },
 ];
 
 // Run pending migrations based on SQLite user_version pragma

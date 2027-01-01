@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { InvoiceListScreen } from '../screens/invoices/InvoiceListScreen';
@@ -31,6 +32,9 @@ const TabIcon = ({ name, color, focused }: TabIconProps) => {
 };
 
 export const TabNavigator = () => {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 8);
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -61,8 +65,8 @@ export const TabNavigator = () => {
               backgroundColor: '#ffffff',
               borderTopColor: '#f1f5f9',
               borderTopWidth: 1,
-              height: 64,
-              paddingBottom: 8,
+              height: 58 + bottomInset,
+              paddingBottom: bottomInset,
               paddingTop: 6,
               elevation: 4,
               shadowColor: '#000',

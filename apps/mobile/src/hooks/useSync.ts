@@ -17,17 +17,19 @@ export const useSync = () => {
     }
   }, [syncStatus]);
 
-  // Trigger manual background sync cycle
-  const triggerSync = useCallback(async () => {
-    if (!activeBusiness?.id) return;
+  // Trigger manual background sync cycle (returns success boolean for honest UI feedback)
+  const triggerSync = useCallback(async (): Promise<boolean> => {
+    if (!activeBusiness?.id) return false;
     try {
       setSyncStatus('syncing');
       await syncEngine.performSync(activeBusiness.id);
       const count = syncEngine.getPendingCount();
       setPendingCount(count);
       setSyncStatus(count > 0 ? 'pending' : 'synced');
-    } catch (error) {
+      return true;
+    } catch {
       setSyncStatus('offline');
+      return false;
     }
   }, [activeBusiness]);
 

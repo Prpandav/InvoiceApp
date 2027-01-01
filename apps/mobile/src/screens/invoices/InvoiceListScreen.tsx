@@ -29,14 +29,18 @@ export const InvoiceListScreen = ({ navigation }: any) => {
 
   const filteredList = useMemo(() => {
     return allTransactions.filter((item) => {
-      const matchesTab = activeTab === 'ALL' || item.transactionType === activeTab;
+      // Never mix PAYMENT_IN ghost rows into the Bills tab list (Rule 2 parity with Web)
+      const isSaleOrExpense =
+        item.transactionType === 'SALE' || item.transactionType === 'EXPENSE';
+      const matchesTab =
+        activeTab === 'ALL' ? isSaleOrExpense : item.transactionType === activeTab;
 
-      const query = searchQuery.toLowerCase();
+      const query = searchQuery.trim().toLowerCase();
       const matchesSearch =
-        !searchQuery ||
-        (item.invoiceNumber && item.invoiceNumber.toLowerCase().includes(query)) ||
-        (item.partyName && item.partyName.toLowerCase().includes(query)) ||
-        (item.voidReason && item.voidReason.toLowerCase().includes(query));
+        !query ||
+        Boolean(item.invoiceNumber && item.invoiceNumber.toLowerCase().includes(query)) ||
+        Boolean(item.partyName && item.partyName.toLowerCase().includes(query)) ||
+        Boolean(item.voidReason && item.voidReason.toLowerCase().includes(query));
 
       return matchesTab && matchesSearch;
     });

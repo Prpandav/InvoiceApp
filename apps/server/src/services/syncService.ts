@@ -1,5 +1,36 @@
 import { prisma } from '../config/database';
 
+const ALLOWED_PAYMENT_MODES = new Set(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'CREDIT']);
+
+function sanitizeSettlements(raw: unknown): Array<{ amount: number; paymentMode: string; date: string }> {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      return [];
+    }
+  }
+  return list
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .map((entry) => {
+      const amount = Number(entry.amount);
+      const mode = String(entry.paymentMode || 'CASH').toUpperCase();
+      const dateStr = typeof entry.date === 'string' && !Number.isNaN(Date.parse(entry.date))
+        ? new Date(entry.date).toISOString()
+        : new Date().toISOString();
+      return {
+        amount: Number.isFinite(amount) && amount > 0 ? Math.round(amount) : 0,
+        paymentMode: ALLOWED_PAYMENT_MODES.has(mode) ? mode : 'CASH',
+        date: dateStr,
+      };
+    })
+    .filter((s) => s.amount > 0);
+}
+
 export const processBatchSync = async (businessId: string, changes: any) => {
   const syncedIds: Record<string, string[]> = {
     parties: [],
@@ -93,12 +124,25 @@ export const processBatchSync = async (businessId: string, changes: any) => {
         continue;
       }
 
+      // Security: Ensure linked party belongs to this business when provided
+      let safePartyId: string | null = txn.partyId || null;
+      if (safePartyId) {
+        const partyRef = await tx.party.findUnique({
+          where: { id: safePartyId },
+          select: { businessId: true },
+        });
+        if (!partyRef || partyRef.businessId !== businessId) {
+          console.warn(`[SECURITY ALERT] Transaction partyId cross-tenant or missing. Party: ${safePartyId}, Business: ${businessId}`);
+          safePartyId = null;
+        }
+      }
+
       const transactionData = {
         businessId,
         transactionType: txn.transactionType || 'SALE',
         invoiceNumber: txn.invoiceNumber || null,
         referenceTransactionId: txn.referenceTransactionId || null,
-        partyId: txn.partyId || null,
+        partyId: safePartyId,
         placeOfSupplyStateCode: txn.placeOfSupplyStateCode || null,
         date: txn.date ? new Date(txn.date) : new Date(),
         subtotal: Number(txn.subtotal) || 0,
@@ -113,6 +157,7 @@ export const processBatchSync = async (businessId: string, changes: any) => {
         status: txn.status || 'PAID',
         isVoided: Number(txn.isVoided) || 0,
         voidReason: txn.voidReason || null,
+        settlements: sanitizeSettlements(txn.settlements),
         idempotencyKey: txn.idempotencyKey || null,
         isSynced: 1,
         updatedAt: txn.updatedAt ? new Date(txn.updatedAt) : new Date(),
@@ -147,9 +192,22 @@ export const processBatchSync = async (businessId: string, changes: any) => {
         continue;
       }
 
+      // Security: Ensure linked product belongs to this business when provided
+      let safeProductId: string | null = item.productId || null;
+      if (safeProductId) {
+        const prodRef = await tx.product.findUnique({
+          where: { id: safeProductId },
+          select: { businessId: true },
+        });
+        if (!prodRef || prodRef.businessId !== businessId) {
+          console.warn(`[SECURITY ALERT] TransactionItem productId cross-tenant or missing. Product: ${safeProductId}, Business: ${businessId}`);
+          safeProductId = null;
+        }
+      }
+
       const itemData = {
         transactionId: item.transactionId,
-        productId: item.productId || null,
+        productId: safeProductId,
         serialNumber: item.serialNumber || null,
         warrantyPeriod: item.warrantyPeriod || null,
         quantity: Number(item.quantity) || 1,
@@ -195,13 +253,31 @@ export const processBatchSync = async (businessId: string, changes: any) => {
     }
 
     for (const ple of changes.priceListEntries || []) {
-      // Security: Ensure parent price list belongs to this business
+      // Security: Ensure parent price list and linked product belong to this business
       const parentPriceList = await tx.priceList.findUnique({
         where: { id: ple.priceListId },
         select: { businessId: true },
       });
       if (!parentPriceList || parentPriceList.businessId !== businessId) {
         console.warn(`[SECURITY ALERT] PriceListEntry parent price list missing or cross-tenant. ID: ${ple.id}`);
+        continue;
+      }
+
+      const productRef = await tx.product.findUnique({
+        where: { id: ple.productId },
+        select: { businessId: true },
+      });
+      if (!productRef || productRef.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] PriceListEntry product missing or cross-tenant. Product: ${ple.productId}`);
+        continue;
+      }
+
+      const existingEntry = await tx.productPriceListEntry.findUnique({
+        where: { id: ple.id },
+        select: { priceList: { select: { businessId: true } } },
+      });
+      if (existingEntry && existingEntry.priceList.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant price list entry update rejected. ID: ${ple.id}`);
         continue;
       }
 
@@ -255,11 +331,32 @@ export const processBatchSync = async (businessId: string, changes: any) => {
         continue;
       }
 
+      const existingClaim = await tx.warrantyClaim.findUnique({
+        where: { id: claim.id },
+        select: { transactionItem: { select: { transaction: { select: { businessId: true } } } } },
+      });
+      if (existingClaim && existingClaim.transactionItem.transaction.businessId !== businessId) {
+        console.warn(`[SECURITY ALERT] Cross-tenant warranty claim update rejected. ID: ${claim.id}`);
+        continue;
+      }
+
+      let safeCreditNoteId: string | null = claim.linkedCreditNoteId || null;
+      if (safeCreditNoteId) {
+        const creditTxn = await tx.transaction.findUnique({
+          where: { id: safeCreditNoteId },
+          select: { businessId: true },
+        });
+        if (!creditTxn || creditTxn.businessId !== businessId) {
+          console.warn(`[SECURITY ALERT] WarrantyClaim linkedCreditNoteId cross-tenant or missing. ID: ${safeCreditNoteId}`);
+          safeCreditNoteId = null;
+        }
+      }
+
       const claimData = {
         originalTransactionItemId: claim.originalTransactionItemId,
         claimDate: claim.claimDate ? new Date(claim.claimDate) : new Date(),
         resolution: claim.resolution || 'PENDING',
-        linkedCreditNoteId: claim.linkedCreditNoteId || null,
+        linkedCreditNoteId: safeCreditNoteId,
         notes: claim.notes || null,
         isSynced: 1,
         updatedAt: claim.updatedAt ? new Date(claim.updatedAt) : new Date(),

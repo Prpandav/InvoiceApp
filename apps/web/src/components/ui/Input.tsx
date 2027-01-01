@@ -45,10 +45,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full space-y-1.5">
         {label && (
-          <label htmlFor={inputId} className="block text-xs font-semibold text-slate-700">
+          <label htmlFor={inputId} className="block text-sm font-medium text-slate-700 dark:text-slate-300">
             {label}
             {required && (
-              <span className="text-rose-600 ml-0.5" aria-hidden="true">
+              <span className="text-rose-600 dark:text-rose-400 ml-0.5" aria-hidden="true">
                 *
               </span>
             )}
@@ -56,7 +56,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative flex items-center">
           {leftIcon && (
-            <div className="absolute left-3 flex items-center pointer-events-none text-slate-500">
+            <div className="absolute left-3 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
               {leftIcon}
             </div>
           )}
@@ -68,14 +68,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'w-full h-10 rounded-xl border bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 transition-all duration-150',
-              'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/20 focus-visible:border-blue-600',
-              'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed',
+              'w-full h-10 rounded-xl border bg-white dark:bg-slate-950 px-3.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all duration-150',
+              'focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/25 focus-visible:border-blue-600 dark:focus-visible:border-blue-500',
+              'disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed',
               leftIcon ? 'pl-9' : '',
               hasRightSlot ? 'pr-10' : '',
               error
-                ? 'border-rose-400 focus-visible:border-rose-600 focus-visible:ring-rose-500/20'
-                : 'border-slate-300 hover:border-slate-400',
+                ? 'border-rose-400 dark:border-rose-500 focus-visible:border-rose-600 focus-visible:ring-rose-500/20'
+                : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600',
               className
             )}
             {...props}
@@ -85,7 +85,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               type="button"
               onClick={() => setPasswordVisible((v) => !v)}
               aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-              className="absolute right-2 p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
+              className="absolute right-2 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
             >
               {passwordVisible ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -94,15 +94,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               )}
             </button>
           ) : rightIcon ? (
-            <div className="absolute right-3 flex items-center text-slate-500">{rightIcon}</div>
+            <div className="absolute right-3 flex items-center text-slate-500 dark:text-slate-400">{rightIcon}</div>
           ) : null}
         </div>
         {error ? (
-          <p id={errorId} role="alert" className="text-xs text-rose-600 font-medium">
+          <p id={errorId} role="alert" className="text-xs text-rose-600 dark:text-rose-400 font-medium">
             {error}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-slate-500">
+          <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400">
             {helperText}
           </p>
         ) : null}

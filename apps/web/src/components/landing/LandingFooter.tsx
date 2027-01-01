@@ -41,24 +41,24 @@ export function LandingFooter() {
 
           {/* Col 3: Hardware & Formats */}
           <div className="space-y-3">
-            <h4 className="font-bold text-white text-xs uppercase tracking-wider">Printing & Formats</h4>
-            <ul className="space-y-2 text-xs">
-              <li><span className="hover:text-white">58mm ESC/POS Thermal Slips</span></li>
-              <li><span className="hover:text-white">80mm Wide Thermal Rolls</span></li>
-              <li><span className="hover:text-white">Rule-46 A4 Tax Invoices</span></li>
-              <li><span className="hover:text-white">USB / Bluetooth / Network Printers</span></li>
-              <li><span className="hover:text-white">Serial No & IMEI Warranty Tags</span></li>
+            <h4 className="font-bold text-white text-xs uppercase tracking-wider">Printing &amp; Formats</h4>
+            <ul className="space-y-2 text-xs text-slate-300">
+              <li>58mm ESC/POS Thermal Slips</li>
+              <li>80mm Wide Thermal Rolls</li>
+              <li>Rule-46 A4 Tax Invoices</li>
+              <li>USB / Bluetooth / Network Printers</li>
+              <li>Serial No &amp; IMEI Warranty Tags</li>
             </ul>
           </div>
 
           {/* Col 4: GST & Compliance */}
           <div className="space-y-3">
             <h4 className="font-bold text-white text-xs uppercase tracking-wider">GST Compliance</h4>
-            <ul className="space-y-2 text-xs">
-              <li><span className="hover:text-white">Intra-State (CGST 50% + SGST 50%)</span></li>
-              <li><span className="hover:text-white">Inter-State (IGST 100%)</span></li>
-              <li><span className="hover:text-white">HSN / SAC Classified Codes</span></li>
-              <li><span className="hover:text-white">1-Click GSTR-1 CSV Export</span></li>
+            <ul className="space-y-2 text-xs text-slate-300">
+              <li>Intra-State (CGST 50% + SGST 50%)</li>
+              <li>Inter-State (IGST 100%)</li>
+              <li>HSN / SAC Classified Codes</li>
+              <li>1-Click GSTR-1 CSV Export</li>
               <li><Link href="/dashboard" className="hover:text-white transition-colors">Day-End Cash Drawer (Z-Report)</Link></li>
             </ul>
           </div>
@@ -66,8 +66,8 @@ export function LandingFooter() {
         </div>
 
         {/* Bottom Strip */}
-        <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} InvoiceApp Monorepo. All rights reserved.</p>
+        <div className="pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <p>© {new Date().getFullYear()} InvoiceApp. All rights reserved.</p>
           <div className="flex items-center gap-1">
             <span>Crafted with</span>
             <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />

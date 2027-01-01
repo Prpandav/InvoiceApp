@@ -1,6 +1,15 @@
 import { prisma } from '../config/database';
 import { paiseToRupees } from '../utils/paiseMath';
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  if (FORMULA_PREFIX_RE.test(str)) str = `'${str}`;
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
 export const generateGstr1Csv = async (
   businessId: string,
   startDate: Date,
@@ -33,7 +42,7 @@ export const generateGstr1Csv = async (
 
   transactions.forEach((txn: any) => {
     const dateStr = txn.date.toISOString().split('T')[0];
-    const customerName = (txn.party?.name || 'Walk-in Customer').replace(/"/g, '""');
+    const customerName = txn.party?.name || 'Customer';
     const gstin = txn.party?.gstin || 'URP';
     const stateCode = txn.placeOfSupplyStateCode || txn.party?.stateCode || txn.business.stateCode || '24';
     const category = txn.party?.gstin ? 'B2B' : 'B2CS';
@@ -45,7 +54,7 @@ export const generateGstr1Csv = async (
     const grandTotal = paiseToRupees(txn.grandTotal || 0);
 
     csvRows.push(
-      `${category},"${txn.invoiceNumber || 'INV'}","${dateStr}","${customerName}","${gstin}","${stateCode}",${taxableValue},${cgst},${sgst},${igst},${grandTotal}`
+      `${category},${csvCell(txn.invoiceNumber || 'INV')},${csvCell(dateStr)},${csvCell(customerName)},${csvCell(gstin)},${csvCell(stateCode)},${taxableValue},${cgst},${sgst},${igst},${grandTotal}`
     );
   });
 
@@ -105,8 +114,9 @@ export const generateGstr1Csv = async (
       if (isInterState) {
         existing.igst += lineTax;
       } else {
-        existing.cgst += Math.round(lineTax / 2);
-        existing.sgst += Math.round(lineTax / 2);
+        const lineCgst = Math.round(lineTax / 2);
+        existing.cgst += lineCgst;
+        existing.sgst += lineTax - lineCgst;
       }
 
       hsnMap.set(hsn, existing);
@@ -115,7 +125,7 @@ export const generateGstr1Csv = async (
 
   hsnMap.forEach((entry) => {
     csvRows.push(
-      `HSN,"${entry.hsn}","${entry.desc}","${entry.uom}",${entry.qty.toFixed(2)},${paiseToRupees(entry.total)},${paiseToRupees(entry.taxable)},${paiseToRupees(entry.igst)},${paiseToRupees(entry.cgst)},${paiseToRupees(entry.sgst)}`
+      `HSN,${csvCell(entry.hsn)},${csvCell(entry.desc)},${csvCell(entry.uom)},${entry.qty.toFixed(2)},${paiseToRupees(entry.total)},${paiseToRupees(entry.taxable)},${paiseToRupees(entry.igst)},${paiseToRupees(entry.cgst)},${paiseToRupees(entry.sgst)}`
     );
   });
 

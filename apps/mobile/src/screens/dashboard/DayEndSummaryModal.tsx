@@ -179,7 +179,7 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
 
     // Net Calculations
     const totalCollected = cashInflow + upiInflow + otherInflow;
-    const netCashInDrawer = cashInflow - cashExpenses;
+    const netCashInDrawer = Math.max(0, cashInflow - cashExpenses);
 
     return {
       grossSales,
@@ -213,7 +213,8 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
    • New Udhar Given: ${formatRupees(summary.newUdharGiven)}
    • Old Udhar Recovered: ${formatRupees(summary.udharRecovered)}
 ───────────────────────
-📉 *Expenses (Cash Out):* -${formatRupees(summary.totalExpenses)}
+📉 *Total Expenses:* -${formatRupees(summary.totalExpenses)}
+   • Cash Expenses Out: -${formatRupees(summary.cashExpenses)}
 ───────────────────────
 🏦 *EXPECTED CASH IN DRAWER:*
 👉 *${formatRupees(summary.netCashInDrawer)}*`;
@@ -225,7 +226,7 @@ export const DayEndSummaryModal: React.FC<Props> = ({ visible, onClose }) => {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-6">
         <View
           className="bg-slate-50 rounded-t-3xl md:rounded-3xl w-full md:max-w-xl p-5 md:p-6 shadow-2xl overflow-hidden flex-col"

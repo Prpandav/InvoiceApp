@@ -5,7 +5,7 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
   return (
     <div
       className={cn(
-        'bg-white rounded-2xl border border-slate-200/80 shadow-xs',
+        'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs transition-colors',
         className
       )}
       {...props}
@@ -18,7 +18,7 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
 export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn('p-5 border-b border-slate-100 flex items-center justify-between gap-3', className)}
+      className={cn('p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3', className)}
       {...props}
     >
       {children}
@@ -28,7 +28,7 @@ export function CardHeader({ className, children, ...props }: React.HTMLAttribut
 
 export function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base font-bold text-slate-900 tracking-tight', className)} {...props}>
+    <h3 className={cn('text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight', className)} {...props}>
       {children}
     </h3>
   );
@@ -36,7 +36,7 @@ export function CardTitle({ className, children, ...props }: React.HTMLAttribute
 
 export function CardDescription({ className, children, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn('text-xs text-slate-500 mt-0.5', className)} {...props}>
+    <p className={cn('text-sm text-slate-500 dark:text-slate-400 mt-0.5', className)} {...props}>
       {children}
     </p>
   );
@@ -54,7 +54,7 @@ export function CardFooter({ className, children, ...props }: React.HTMLAttribut
   return (
     <div
       className={cn(
-        'p-5 bg-slate-50/50 border-t border-slate-100 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+        'p-5 bg-slate-50/50 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-800 rounded-b-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3',
         className
       )}
       {...props}

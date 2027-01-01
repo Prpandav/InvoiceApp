@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
 import { SlideOver } from '@/components/ui/SlideOver';
+import { Pagination } from '@/components/ui/Pagination';
 import { useToast } from '@/components/ui/Toast';
 import { useStoreData } from '@/hooks/useStoreData';
 import { formatRupees, Product } from '@invoice/shared';
@@ -25,6 +26,8 @@ export default function InventoryPage() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [stockFilter, setStockFilter] = useState<'ALL' | 'LOW' | 'OUT'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
@@ -59,6 +62,11 @@ export default function InventoryPage() {
       return matchesSearch;
     });
   }, [products, searchQuery, stockFilter]);
+
+  const paginatedProducts = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredProducts.slice(start, start + pageSize);
+  }, [filteredProducts, page, pageSize]);
 
   // Open Drawer for Add
   const handleOpenAdd = () => {
@@ -164,12 +172,12 @@ export default function InventoryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Inventory & Price Catalog
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            Inventory &amp; Price Catalog
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Stock monitoring, HSN classification, and barcode synchronization.
           </p>
         </div>
@@ -190,17 +198,20 @@ export default function InventoryPage() {
           <div
             role="tablist"
             aria-label="Filter inventory by stock status"
-            className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar max-w-full"
+            className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto no-scrollbar max-w-full"
           >
             <button
               type="button"
               role="tab"
               aria-selected={stockFilter === 'ALL'}
-              onClick={() => setStockFilter('ALL')}
+              onClick={() => {
+                setStockFilter('ALL');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 stockFilter === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               All Items ({products.length})
@@ -209,11 +220,14 @@ export default function InventoryPage() {
               type="button"
               role="tab"
               aria-selected={stockFilter === 'LOW'}
-              onClick={() => setStockFilter('LOW')}
+              onClick={() => {
+                setStockFilter('LOW');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                 stockFilter === 'LOW'
-                  ? 'bg-white text-amber-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
@@ -231,11 +245,14 @@ export default function InventoryPage() {
               type="button"
               role="tab"
               aria-selected={stockFilter === 'OUT'}
-              onClick={() => setStockFilter('OUT')}
+              onClick={() => {
+                setStockFilter('OUT');
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 stockFilter === 'OUT'
-                  ? 'bg-white text-rose-700 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               Out of Stock ({products.filter((p) => p.stockQuantity <= 0).length})
@@ -244,7 +261,7 @@ export default function InventoryPage() {
 
           {/* Search Box */}
           <div className="relative w-full sm:w-72">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none">
               <Search className="w-4 h-4" aria-hidden="true" />
             </div>
             <input
@@ -252,8 +269,11 @@ export default function InventoryPage() {
               aria-label="Search inventory products"
               placeholder="Search product, barcode, HSN..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-9 pr-3 text-xs rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full h-10 pl-9 pr-3 text-sm rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
             />
           </div>
         </CardHeader>
@@ -262,7 +282,7 @@ export default function InventoryPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                   <th className="px-6 py-3.5">Product Name</th>
                   <th className="px-6 py-3.5">HSN / SAC</th>
                   <th className="px-6 py-3.5">Barcode / SKU</th>
@@ -273,33 +293,33 @@ export default function InventoryPage() {
                   <th className="px-6 py-3.5 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                 {filteredProducts.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="text-center py-12 text-slate-400">
-                      <Package className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                      <p className="font-semibold text-slate-600">No products found</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <Package className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                      <p className="font-semibold text-slate-600 dark:text-slate-300">No products found</p>
+                      <p className="text-xs text-slate-400 mt-1">
                         Click &apos;+ Add Product&apos; to register items in your catalog.
                       </p>
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p) => {
+                  paginatedProducts.map((p) => {
                     const isLow =
                       p.stockQuantity <= (p.lowStockThreshold || 5) && p.stockQuantity > 0;
                     const isOut = p.stockQuantity <= 0;
 
                     return (
-                      <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/60 transition-colors">
                         <td className="px-6 py-3.5">
-                          <div className="font-bold text-slate-900">{p.name}</div>
-                          <div className="text-[11px] text-slate-400">Unit: {p.unitOfMeasure}</div>
+                          <div className="font-medium text-slate-900 dark:text-slate-100">{p.name}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Unit: {p.unitOfMeasure}</div>
                         </td>
-                        <td className="px-6 py-3.5 font-mono text-slate-500 font-medium">
+                        <td className="px-6 py-3.5 font-mono text-slate-500 dark:text-slate-400">
                           {p.hsnSacCode || '-'}
                         </td>
-                        <td className="px-6 py-3.5 font-mono text-slate-500 text-[11px]">
+                        <td className="px-6 py-3.5 font-mono text-slate-500 dark:text-slate-400 text-xs">
                           {p.barcode || '-'}
                         </td>
                         <td className="px-6 py-3.5 text-center">
@@ -311,14 +331,14 @@ export default function InventoryPage() {
                             {p.stockQuantity} {p.unitOfMeasure}
                           </Badge>
                         </td>
-                        <td className="px-6 py-3.5 text-right font-mono text-slate-500">
+                        <td className="px-6 py-3.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
                           {formatRupees(p.purchasePrice)}
                         </td>
-                        <td className="px-6 py-3.5 text-right font-black text-slate-900 font-mono">
+                        <td className="px-6 py-3.5 text-right font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                           {formatRupees(p.salePrice)}
                         </td>
                         <td className="px-6 py-3.5 text-center">
-                          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold font-mono text-[11px]">
+                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold font-mono text-xs">
                             {p.taxRate}%
                           </span>
                         </td>
@@ -327,7 +347,7 @@ export default function InventoryPage() {
                             type="button"
                             onClick={() => handleOpenEdit(p)}
                             aria-label={`Edit ${p.name}`}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 transition-colors cursor-pointer"
                             title="Edit product"
                           >
                             <Edit2 className="w-4 h-4" />
@@ -340,6 +360,16 @@ export default function InventoryPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filteredProducts.length}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -374,7 +404,7 @@ export default function InventoryPage() {
       >
         <form id="product-catalog-form" onSubmit={handleSaveProduct} className="space-y-4">
           {formError && (
-            <div role="alert" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300 font-medium">
               {formError}
             </div>
           )}
@@ -405,14 +435,14 @@ export default function InventoryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="product-uom" className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              <label htmlFor="product-uom" className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">
                 Unit of Measure
               </label>
               <select
                 id="product-uom"
                 value={unitOfMeasure}
                 onChange={(e) => setUnitOfMeasure(e.target.value)}
-                className="w-full h-10 px-3 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full h-10 px-3 text-sm rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               >
                 <option value="PCS">PCS (Pieces)</option>
                 <option value="BAG">BAG (Bags / Sacks)</option>
@@ -424,14 +454,14 @@ export default function InventoryPage() {
             </div>
 
             <div>
-              <label htmlFor="product-gst-rate" className="text-xs font-semibold text-slate-700 mb-1.5 block">
+              <label htmlFor="product-gst-rate" className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">
                 GST Tax Rate
               </label>
               <select
                 id="product-gst-rate"
                 value={taxRate}
                 onChange={(e) => setTaxRate(e.target.value)}
-                className="w-full h-10 px-3 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                className="w-full h-10 px-3 text-sm rounded-xl bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
               >
                 <option value="0">0% (Nil / Exempted)</option>
                 <option value="5">5% (Essential Commodities)</option>
@@ -467,12 +497,12 @@ export default function InventoryPage() {
           {/* Dynamic Profit Margin Pill (reflects positive, zero, or negative margin) */}
           {saleVal > 0 && (
             <div
-              className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
+              className={`p-3 rounded-xl border flex items-center justify-between text-sm ${
                 Number(profitMarginPercent) < 0
-                  ? 'bg-rose-50 border-rose-200/80 text-rose-800'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200/80 dark:border-rose-900/60 text-rose-800 dark:text-rose-200'
                   : Number(profitMarginPercent) === 0
-                    ? 'bg-amber-50 border-amber-200/80 text-amber-800'
-                    : 'bg-emerald-50 border-emerald-200/80 text-emerald-800'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-900/60 text-amber-800 dark:text-amber-200'
+                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200/80 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-200'
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">

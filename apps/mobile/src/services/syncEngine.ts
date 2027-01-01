@@ -126,6 +126,15 @@ export const syncEngine = {
       status: t.status,
       isVoided: t.is_voided,
       voidReason: t.void_reason,
+      settlements: (() => {
+        if (!t.settlements) return [];
+        try {
+          const parsed = JSON.parse(t.settlements);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      })(),
       updatedAt: t.updated_at,
     }));
 
@@ -226,11 +235,16 @@ export const syncEngine = {
 
         // Upsert pulled transactions
         pullRes.data.transactions?.forEach((t) => {
+          const settlementsJson = Array.isArray((t as any).settlements)
+            ? JSON.stringify((t as any).settlements)
+            : typeof (t as any).settlements === 'string'
+              ? (t as any).settlements
+              : '[]';
           db.runSync(
             `INSERT OR REPLACE INTO transactions 
-             (id, business_id, transaction_type, invoice_number, reference_transaction_id, party_id, place_of_supply_state_code, date, subtotal, discount_amount, cgst_amount, sgst_amount, igst_amount, round_off_amount, grand_total, paid_amount, payment_mode, status, is_voided, void_reason, updated_at, is_synced)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-            [t.id, businessId, t.transactionType, t.invoiceNumber || null, t.referenceTransactionId || null, t.partyId || null, t.placeOfSupplyStateCode || null, t.date, t.subtotal, t.discountAmount, t.cgstAmount, t.sgstAmount, t.igstAmount, t.roundOffAmount, t.grandTotal, t.paidAmount, t.paymentMode, t.status, t.isVoided, t.voidReason || null, t.updatedAt || new Date().toISOString()]
+             (id, business_id, transaction_type, invoice_number, reference_transaction_id, party_id, place_of_supply_state_code, date, subtotal, discount_amount, cgst_amount, sgst_amount, igst_amount, round_off_amount, grand_total, paid_amount, payment_mode, status, is_voided, void_reason, settlements, updated_at, is_synced)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            [t.id, businessId, t.transactionType, t.invoiceNumber || null, t.referenceTransactionId || null, t.partyId || null, t.placeOfSupplyStateCode || null, t.date, t.subtotal, t.discountAmount, t.cgstAmount, t.sgstAmount, t.igstAmount, t.roundOffAmount, t.grandTotal, t.paidAmount, t.paymentMode, t.status, t.isVoided, t.voidReason || null, settlementsJson, t.updatedAt || new Date().toISOString()]
           );
         });
 

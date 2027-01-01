@@ -485,7 +485,7 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
       </View>
 
       {/* Record Payment Modal */}
-      <Modal visible={payModalVisible} animationType="slide" transparent>
+      <Modal visible={payModalVisible} animationType="slide" transparent onRequestClose={() => setPayModalVisible(false)}>
         <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
           <View className="bg-white p-5 rounded-t-3xl md:rounded-3xl md:max-w-md w-full shadow-2xl">
             <View className="flex-row justify-between items-center mb-4">
@@ -542,7 +542,7 @@ export const InvoiceDetailScreen = ({ route, navigation }: any) => {
       </Modal>
 
       {/* Void Invoice Confirmation Modal */}
-      <Modal visible={voidModalVisible} animationType="slide" transparent>
+      <Modal visible={voidModalVisible} animationType="slide" transparent onRequestClose={() => setVoidModalVisible(false)}>
         <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-4">
           <View className="bg-white p-5 rounded-t-3xl md:rounded-3xl md:max-w-md w-full shadow-2xl">
             <View className="flex-row justify-between items-center mb-3">

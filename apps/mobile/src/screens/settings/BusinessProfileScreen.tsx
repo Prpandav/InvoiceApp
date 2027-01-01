@@ -98,19 +98,12 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
         invoiceFooterNote: footerNote.trim() || null,
       };
 
-      let isSynced = 0;
-      try {
-        await apiClient.put(`/business/${activeBusiness.id}`, payload);
-        isSynced = 1;
-      } catch (cloudErr) {
-        console.warn('Could not sync business profile immediately, saved offline:', cloudErr);
-      }
-
+      // Offline-first: persist to local SQLite immediately so saving never blocks offline
       db.runSync(
         `UPDATE business_profile SET
           business_name = ?, phone = ?, email = ?, gstin = ?, state_code = ?,
           upi_id = ?, bank_name = ?, bank_account_no = ?, bank_ifsc = ?,
-          address = ?, logo_uri = ?, invoice_footer_note = ?, updated_at = ?, is_synced = ?
+          address = ?, logo_uri = ?, invoice_footer_note = ?, updated_at = ?, is_synced = 0
          WHERE id = ?`,
         [
           payload.businessName,
@@ -126,13 +119,23 @@ export const BusinessProfileScreen = ({ navigation }: any) => {
           payload.logoUri,
           payload.invoiceFooterNote,
           now,
-          isSynced,
           activeBusiness.id,
         ]
       );
 
       refreshBusiness();
-      Alert.alert('Saved', 'Business profile updated successfully.');
+
+      // Best-effort background cloud push
+      apiClient
+        .put(`/business/${activeBusiness.id}`, payload)
+        .then(() => {
+          db.runSync('UPDATE business_profile SET is_synced = 1 WHERE id = ?', [activeBusiness.id]);
+        })
+        .catch((cloudErr) => {
+          console.warn('Business profile saved locally, queued for sync:', cloudErr);
+        });
+
+      Alert.alert('Saved', 'Business profile updated locally and syncing to cloud.');
       navigation.goBack();
     } catch (err) {
       console.error('Failed to update business profile:', err);

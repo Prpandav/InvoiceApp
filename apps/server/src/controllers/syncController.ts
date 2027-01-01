@@ -1,9 +1,13 @@
-import { Response } from 'express';
+import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { processBatchSync, pullSyncData } from '../services/syncService';
 import { prisma } from '../config/database';
 
-export const pushSyncData = async (req: AuthRequest, res: Response): Promise<void> => {
+export const pushSyncData = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     const userId = req.user?.userId;
     const { businessId, changes } = req.body;
@@ -39,12 +43,15 @@ export const pushSyncData = async (req: AuthRequest, res: Response): Promise<voi
     });
 
   } catch (error) {
-    console.error('Batch Sync Error:', error);
-    res.status(500).json({ error: 'Internal server error during sync' });
+    next(error);
   }
 };
 
-export const pullSyncDataHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+export const pullSyncDataHandler = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
   try {
     const userId = req.user?.userId;
     
@@ -83,7 +90,6 @@ export const pullSyncDataHandler = async (req: AuthRequest, res: Response): Prom
     });
 
   } catch (error) {
-    console.error('Pull Sync Error:', error);
-    res.status(500).json({ error: 'Internal server error during sync pull' });
+    next(error);
   }
 };

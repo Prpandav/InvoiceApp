@@ -1,9 +1,9 @@
-import { Response } from 'express';
+import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { generateGstr1Csv } from '../services/gstrExportService';
 import { prisma } from '../config/database';
 
-export const exportGstr1 = async (req: AuthRequest, res: Response): Promise<void> => {
+export const exportGstr1 = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.user?.userId;
     const { businessId } = req.params;
@@ -52,7 +52,6 @@ export const exportGstr1 = async (req: AuthRequest, res: Response): Promise<void
     res.status(200).send(csvData);
 
   } catch (error) {
-    console.error('GSTR Export Error:', error);
-    res.status(500).json({ error: 'Internal server error during report generation' });
+    next(error);
   }
 };

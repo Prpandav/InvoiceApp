@@ -12,8 +12,8 @@ export function MobileCompanionSection() {
           {/* Left Column: Text & Architecture Points */}
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              <span>Bi-Directional Cloud Delta Synchronization</span>
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Bi-Directional Cloud Delta Sync</span>
             </div>
 
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
@@ -30,33 +30,33 @@ export function MobileCompanionSection() {
                   <WifiOff className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">Zero Internet Dependency On Mobile</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Create invoices, record payments, and deduct inventory locally in SQLite even when network connectivity drops completely.
+                  <h3 className="text-sm font-bold text-slate-900">Zero Internet Dependency On Mobile</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Create invoices, record payments, and deduct inventory locally on your phone even when network connectivity drops completely.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
-                  <RefreshCw className="w-4 h-4" />
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">Automated Delta Batch Sync</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Only modified records are transferred during push/pull cycles, keeping data consumption minimal and lightning-fast.
+                  <h3 className="text-sm font-bold text-slate-900">Automated Delta Batch Sync</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Only modified records are transferred during sync cycles, keeping mobile data usage minimal and fast.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
-                  <Database className="w-4 h-4" />
+                  <Database className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900">Shared Core Financial Engine</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Both web and mobile share the identical integer-paise math engine (`@invoice/shared`), eliminating discrepancies down to the single paisa.
+                  <h3 className="text-sm font-bold text-slate-900">Shared Integer-Paise Financial Engine</h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Web and mobile share the identical integer-paise calculation engine, eliminating discrepancies down to the single paisa.
                   </p>
                 </div>
               </div>
@@ -91,10 +91,10 @@ export function MobileCompanionSection() {
               </div>
 
               {/* Sync Arrows */}
-              <div className="flex items-center justify-center gap-4 text-slate-500">
-                <span>▲ POST /api/v1/sync/push (Delta)</span>
-                <span>•</span>
-                <span>▼ GET /api/v1/sync/pull (Updates)</span>
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-slate-300 text-[11px]">
+                <span>▲ Push offline changes</span>
+                <span aria-hidden="true">•</span>
+                <span>▼ Pull latest updates</span>
               </div>
 
               {/* Node 2: PostgreSQL Cloud API */}

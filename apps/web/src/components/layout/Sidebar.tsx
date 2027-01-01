@@ -124,10 +124,10 @@ export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
           </div>
           {!collapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="font-bold text-sm tracking-tight text-white leading-tight truncate">
+              <span className="font-semibold text-base tracking-tight text-white leading-tight truncate">
                 InvoiceApp
               </span>
-              <span className="text-[11px] text-blue-400 font-semibold uppercase tracking-wider truncate">
+              <span className="text-xs text-blue-400 font-medium tracking-wide truncate">
                 GST &amp; Khata Suite
               </span>
             </div>
@@ -168,10 +168,10 @@ export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
             <Building2 className="w-4 h-4 text-blue-400" aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-bold text-slate-100 truncate">
+            <div className="text-sm font-semibold text-slate-100 truncate">
               {business.businessName}
             </div>
-            <div className="text-[11px] text-slate-400 font-mono truncate">
+            <div className="text-xs text-slate-400 font-mono truncate">
               {business.gstin ? `GST: ${business.gstin}` : 'Unregistered MSME'}
             </div>
           </div>
@@ -233,10 +233,10 @@ export function Sidebar({ isMobileOpen, onCloseMobile }: SidebarProps) {
             </div>
             {!collapsed && (
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-slate-100 truncate">
+                <span className="text-sm font-medium text-slate-100 truncate">
                   {user?.name || 'Store Owner'}
                 </span>
-                <span className="text-[11px] text-slate-400 truncate">
+                <span className="text-xs text-slate-400 truncate">
                   {user?.email || 'merchant@store'}
                 </span>
               </div>

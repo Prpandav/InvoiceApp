@@ -38,9 +38,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-// CRITICAL FIX: Increased limits to 50mb to support large offline batch syncs
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Scope large 50mb body limit strictly to batch sync endpoint; keep global limit tight
+app.use('/api/v1/sync', express.json({ limit: '50mb' }), express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Apply global rate limiting to all routes
 app.use(apiLimiter);

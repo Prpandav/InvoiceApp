@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, Receipt, FileText, Share2, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import {
@@ -80,6 +81,15 @@ export function InvoicePrintModal({
     business?.bankName || business?.bankAccountNo || business?.bankIfsc
   );
   const hasUpi = Boolean(business?.upiId);
+  const upiPayAmount =
+    balanceDuePaise > 0 ? (balanceDuePaise / 100).toFixed(2) : (invoice.grandTotal / 100).toFixed(2);
+  const upiUri = hasUpi
+    ? `upi://pay?pa=${encodeURIComponent(business!.upiId!)}&pn=${encodeURIComponent(
+        business?.businessName || 'Store'
+      )}&am=${upiPayAmount}&tn=${encodeURIComponent(
+        invoice.invoiceNumber || invoice.id
+      )}&cu=INR`
+    : '';
   const invoiceItems = invoice.items || [];
   const stateCode = business?.stateCode || '24';
   const posCode = invoice.placeOfSupplyStateCode || stateCode;
@@ -118,13 +128,23 @@ export function InvoicePrintModal({
 
           {/* Document Title & Number */}
           <div className="relative flex flex-wrap justify-between items-start gap-4 border-b-2 border-slate-900 pb-4">
-            <div>
-              <h1 className="text-2xl font-bold uppercase tracking-tight text-slate-900">
-                Tax Invoice
-              </h1>
-              <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
-                Original for Recipient
-              </span>
+            <div className="flex items-start gap-3">
+              {business?.logoUri && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={business.logoUri}
+                  alt={`${business.businessName} logo`}
+                  className="w-12 h-12 object-contain rounded-md border border-slate-200 bg-white shrink-0"
+                />
+              )}
+              <div>
+                <h1 className="text-2xl font-bold uppercase tracking-tight text-slate-900">
+                  Tax Invoice
+                </h1>
+                <span className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+                  Original for Recipient
+                </span>
+              </div>
             </div>
             <div className="text-left sm:text-right">
               <div className="text-lg font-bold text-blue-700 font-mono tabular-nums">
@@ -258,8 +278,23 @@ export function InvoicePrintModal({
                     </div>
                   )}
                   {business?.upiId && (
-                    <div className="text-[11px] text-blue-700 font-mono pt-1">
-                      UPI ID: <strong>{business.upiId}</strong>
+                    <div className="pt-2 mt-2 border-t border-slate-200 flex items-center gap-3">
+                      {!isVoided && (
+                        <div className="p-1.5 bg-white border border-slate-300 rounded-md shrink-0">
+                          <QRCodeSVG value={upiUri} size={68} level="M" />
+                        </div>
+                      )}
+                      <div className="min-w-0 text-[11px]">
+                        <div className="font-bold text-slate-900">Scan to Pay via UPI</div>
+                        <div className="text-blue-700 font-mono font-semibold break-all">
+                          {business.upiId}
+                        </div>
+                        {!isVoided && balanceDuePaise > 0 && (
+                          <div className="text-slate-600 font-mono mt-0.5">
+                            Amt: {formatRupees(balanceDuePaise)}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -516,10 +551,13 @@ export function InvoicePrintModal({
         </div>
 
         <div className="text-center pt-2.5 pb-1 space-y-1">
-          {hasUpi && (
-            <div className="py-1 px-1.5 border border-dashed border-slate-400 rounded-sm">
-              <div className="font-bold">Pay via UPI</div>
-              <div className="break-all">{business?.upiId}</div>
+          {hasUpi && !isVoided && (
+            <div className="py-2 px-1.5 border border-dashed border-slate-400 rounded-sm flex flex-col items-center gap-1">
+              <div className="p-1 bg-white">
+                <QRCodeSVG value={upiUri} size={is58 ? 84 : 104} level="M" />
+              </div>
+              <div className="font-bold">Scan to Pay via UPI</div>
+              <div className="break-all text-[9px]">{business?.upiId}</div>
             </div>
           )}
           <div className="text-slate-600 pt-1">
@@ -545,7 +583,7 @@ export function InvoicePrintModal({
           <div
             role="tablist"
             aria-label="Invoice print format"
-            className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl overflow-x-auto no-scrollbar max-w-full"
+            className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl overflow-x-auto no-scrollbar max-w-full"
           >
             {(
               [
@@ -564,10 +602,10 @@ export function InvoicePrintModal({
                   aria-selected={active}
                   onClick={() => setPrintMode(tab.id)}
                   className={cn(
-                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40',
+                    'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40',
                     active
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                   )}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -581,7 +619,7 @@ export function InvoicePrintModal({
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Share2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />}
+              leftIcon={<Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
               onClick={handleWhatsAppShare}
             >
               WhatsApp
@@ -598,7 +636,7 @@ export function InvoicePrintModal({
               type="button"
               onClick={onClose}
               aria-label="Close print preview"
-              className="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -606,7 +644,7 @@ export function InvoicePrintModal({
         </div>
 
         {/* Scrollable Preview Stage */}
-        <div className="p-4 sm:p-8 overflow-auto flex-1 bg-slate-100/70 flex justify-center items-start">
+        <div className="p-4 sm:p-8 overflow-auto flex-1 bg-slate-100/70 dark:bg-slate-950/70 flex justify-center items-start">
           {renderDocument(false)}
         </div>
       </Modal>

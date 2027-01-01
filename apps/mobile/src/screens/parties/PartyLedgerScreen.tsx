@@ -365,7 +365,7 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
       </View>
 
       {/* Delete Confirmation Modal */}
-      <Modal visible={deleteConfirmVisible} animationType="fade" transparent>
+      <Modal visible={deleteConfirmVisible} animationType="fade" transparent onRequestClose={() => setDeleteConfirmVisible(false)}>
         <View className="flex-1 justify-center items-center bg-black/60 p-4">
           <View className="bg-white p-6 rounded-3xl w-full max-w-sm shadow-2xl items-center">
             <View className="w-12 h-12 rounded-2xl bg-rose-100 items-center justify-center mb-3">
@@ -398,7 +398,7 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
       </Modal>
 
       {/* Record Payment Modal */}
-      <Modal visible={isPaymentModalVisible} animationType="slide" transparent>
+      <Modal visible={isPaymentModalVisible} animationType="slide" transparent onRequestClose={() => setPaymentModalVisible(false)}>
         <RecordPaymentModal
           partyId={party.id}
           partyName={party.name}
@@ -411,7 +411,7 @@ export const PartyLedgerScreen = ({ route, navigation }: any) => {
       </Modal>
 
       {/* Edit Party Modal */}
-      <Modal visible={editModalVisible} animationType="slide" transparent>
+      <Modal visible={editModalVisible} animationType="slide" transparent onRequestClose={() => setEditModalVisible(false)}>
         <View className="flex-1 justify-end md:justify-center md:items-center bg-black/60 p-0 md:p-6">
           <View
             className="bg-white p-5 md:p-6 rounded-t-3xl md:rounded-3xl w-full md:max-w-lg shadow-2xl overflow-hidden flex-col"

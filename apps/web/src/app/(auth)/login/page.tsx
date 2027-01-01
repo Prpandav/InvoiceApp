@@ -74,7 +74,7 @@ export default function LoginPage() {
       <div
         role="status"
         aria-live="polite"
-        className="min-h-dvh w-full flex items-center justify-center bg-slate-50"
+        className="min-h-dvh w-full flex items-center justify-center bg-slate-50 dark:bg-slate-950"
       >
         <Loader2 className="w-7 h-7 animate-spin text-blue-600" aria-hidden="true" />
       </div>
@@ -82,7 +82,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-dvh w-full flex bg-white">
+    <div className="min-h-dvh w-full flex bg-white dark:bg-slate-950">
       {/* Left Feature Pane (Desktop Only) */}
       <div className="hidden lg:flex lg:w-1/2 bg-slate-900 text-white flex-col justify-between p-12 relative overflow-hidden">
         <div
@@ -106,7 +106,7 @@ export default function LoginPage() {
             <div className="text-xl font-bold tracking-tight text-white leading-tight">
               InvoiceApp
             </div>
-            <span className="text-[11px] text-blue-400 font-semibold tracking-wider uppercase">
+            <span className="text-xs text-blue-400 font-medium tracking-wide">
               GST &amp; Khata Suite
             </span>
           </div>
@@ -181,20 +181,20 @@ export default function LoginPage() {
               <Receipt className="w-5 h-5 text-white" aria-hidden="true" />
             </div>
             <div>
-              <div className="text-lg font-bold tracking-tight text-slate-900 leading-tight">
+              <div className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight">
                 InvoiceApp
               </div>
-              <span className="text-[11px] text-blue-600 font-semibold tracking-wider uppercase">
+              <span className="text-xs text-blue-600 dark:text-blue-400 font-medium tracking-wide">
                 GST &amp; Khata Suite
               </span>
             </div>
           </Link>
 
           <div className="text-center sm:text-left">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
               Sign in to your portal
             </h1>
-            <p className="text-xs text-slate-600 mt-1.5">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
               Enter your credentials to access your store&apos;s dashboard.
             </p>
           </div>
@@ -202,7 +202,7 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium leading-relaxed"
+              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300 font-medium leading-relaxed"
             >
               {error}
             </div>
@@ -239,12 +239,12 @@ export default function LoginPage() {
             />
 
             <div className="flex items-center justify-between text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-slate-600 select-none">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-600 dark:text-slate-400 select-none">
                 <input
                   type="checkbox"
                   checked={remember}
                   onChange={(e) => setRemember(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 accent-blue-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                  className="w-4 h-4 rounded border-slate-300 dark:border-slate-700 accent-blue-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40"
                 />
                 <span>Remember this device</span>
               </label>
@@ -256,7 +256,7 @@ export default function LoginPage() {
                     'Self-service reset is not yet enabled. Contact your workspace administrator if locked out.'
                   )
                 }
-                className="font-semibold text-blue-600 hover:text-blue-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 rounded-sm cursor-pointer"
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 rounded-sm cursor-pointer"
               >
                 Forgot password?
               </button>
@@ -274,12 +274,12 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="pt-4 text-center border-t border-slate-100">
-            <p className="text-xs text-slate-600">
+          <div className="pt-4 text-center border-t border-slate-100 dark:border-slate-800">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
               Don&apos;t have an account yet?{' '}
               <Link
                 href="/register"
-                className="font-bold text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 underline underline-offset-2"
               >
                 Create new account
               </Link>

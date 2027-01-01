@@ -156,11 +156,11 @@ export function InteractiveShowcase() {
                 <div className="space-y-1 text-xs text-slate-400">
                   <div className="flex justify-between">
                     <span>Taxable Amount:</span>
-                    <span className="font-mono text-slate-300">₹834.78</span>
+                    <span className="font-mono text-slate-300">₹839.21</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>CGST (9%) + SGST (9%):</span>
-                    <span className="font-mono text-slate-300">₹45.22</span>
+                    <span>CGST + SGST (Mixed Slabs):</span>
+                    <span className="font-mono text-slate-300">₹40.79</span>
                   </div>
                   <div className="flex justify-between text-white font-bold text-sm pt-1 border-t border-slate-800">
                     <span>Net Bill Total:</span>
@@ -243,11 +243,11 @@ export function InteractiveShowcase() {
                 <div className="py-2 border-b border-dashed border-slate-300 space-y-1 text-[11px]">
                   <div className="flex justify-between">
                     <span>Subtotal:</span>
-                    <span>₹834.78</span>
+                    <span>₹839.21</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Total GST:</span>
-                    <span>₹45.22</span>
+                    <span>₹40.79</span>
                   </div>
                   <div className="flex justify-between font-black text-sm pt-1 border-t border-slate-200">
                     <span>GRAND TOTAL:</span>

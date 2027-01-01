@@ -29,17 +29,19 @@ export const PartyListScreen = ({ navigation }: any) => {
   useFocusEffect(loadParties);
 
   const filteredParties = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return parties.filter((p) => {
       const matchesSearch =
-        !searchQuery ||
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (p.phoneNumber && p.phoneNumber.includes(searchQuery));
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        Boolean(p.phoneNumber && p.phoneNumber.includes(searchQuery.trim())) ||
+        Boolean(p.gstin && p.gstin.toLowerCase().includes(q));
 
       if (!matchesSearch) return false;
 
       if (activeFilter === 'DUE') return p.balance > 0;
-      if (activeFilter === 'CUSTOMER') return p.partyType === 'CUSTOMER';
-      if (activeFilter === 'SUPPLIER') return p.partyType === 'SUPPLIER';
+      if (activeFilter === 'CUSTOMER') return p.partyType === 'CUSTOMER' || p.partyType === 'BOTH';
+      if (activeFilter === 'SUPPLIER') return p.partyType === 'SUPPLIER' || p.partyType === 'BOTH';
       return true;
     });
   }, [parties, searchQuery, activeFilter]);
@@ -80,16 +82,27 @@ export const PartyListScreen = ({ navigation }: any) => {
               </Text>
               <View className="shrink-0">
                 <Badge
-                  label={item.partyType === 'CUSTOMER' ? 'Customer' : 'Supplier'}
+                  label={
+                    item.partyType === 'BOTH'
+                      ? 'Both'
+                      : item.partyType === 'CUSTOMER'
+                        ? 'Customer'
+                        : 'Supplier'
+                  }
                   size="sm"
-                  variant={item.partyType === 'CUSTOMER' ? 'brand' : 'warning'}
+                  variant={item.partyType === 'SUPPLIER' ? 'warning' : 'brand'}
                   showDot={false}
                 />
               </View>
             </View>
-            <Text className="text-xs text-slate-500 font-medium mt-0.5" numberOfLines={1}>
-              {item.phoneNumber ? `📞 ${item.phoneNumber}` : 'No phone number'}
-            </Text>
+            <View className="flex-row items-center mt-0.5">
+              {item.phoneNumber && (
+                <Ionicons name="call-outline" size={11} color="#64748b" style={{ marginRight: 4 }} />
+              )}
+              <Text className="text-xs text-slate-500 font-medium" numberOfLines={1}>
+                {item.phoneNumber ? item.phoneNumber : 'No phone number'}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -217,7 +230,7 @@ export const PartyListScreen = ({ navigation }: any) => {
         </View>
       </View>
 
-      <Modal visible={isModalVisible} animationType="slide" transparent>
+      <Modal visible={isModalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
         <PartyForm
           onClose={() => setModalVisible(false)}
           onSuccess={() => {

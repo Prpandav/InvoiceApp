@@ -28,15 +28,25 @@ export const formatThermalReceiptText = ({ business, transaction, items }: Therm
   receipt += `Mode: ${transaction.paymentMode}\n`;
   receipt += divider;
 
-  // 3. Line items
-  receipt += 'Item             Qty  Price  Amt\n';
+  // 3. Line items (aligned 32-char thermal roll: Item 12 | Qty 4 | Rate 7 | Amt 7)
+  receipt += 'Item          Qty   Rate    Amt\n';
   receipt += divider;
 
   items.forEach((item) => {
-    const name = item.productName ? item.productName.substring(0, 14).padEnd(14, ' ') : 'Item          ';
-    const qty = item.quantity.toString().padStart(3, ' ');
-    const totalAmt = (item.total / 100).toFixed(0).padStart(6, ' ');
-    receipt += `${name} ${qty} ${totalAmt}\n`;
+    const name = (item.productName || 'Item').substring(0, 12).padEnd(12, ' ');
+    const qty = item.quantity.toString().padStart(4, ' ');
+    const rate = (item.unitPrice / 100).toFixed(0).padStart(6, ' ');
+    const totalAmt = (item.total / 100).toFixed(0).padStart(7, ' ');
+    receipt += `${name} ${qty} ${rate} ${totalAmt}\n`;
+    if (item.serialNumber || item.warrantyPeriod) {
+      const meta = [
+        item.serialNumber ? `SN:${item.serialNumber}` : '',
+        item.warrantyPeriod ? `War:${item.warrantyPeriod}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      receipt += `  ${meta}\n`;
+    }
   });
 
   receipt += divider;

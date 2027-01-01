@@ -31,23 +31,23 @@ const variantStyles: Record<
   { container: string; icon: React.ReactNode; iconWrap: string }
 > = {
   success: {
-    container: 'border-emerald-200 bg-white',
-    iconWrap: 'bg-emerald-50 text-emerald-600',
+    container: 'border-emerald-200 dark:border-emerald-800/80 bg-white dark:bg-slate-900',
+    iconWrap: 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400',
     icon: <CheckCircle2 className="w-4 h-4" aria-hidden="true" />,
   },
   error: {
-    container: 'border-rose-200 bg-white',
-    iconWrap: 'bg-rose-50 text-rose-600',
+    container: 'border-rose-200 dark:border-rose-800/80 bg-white dark:bg-slate-900',
+    iconWrap: 'bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400',
     icon: <AlertCircle className="w-4 h-4" aria-hidden="true" />,
   },
   warning: {
-    container: 'border-amber-200 bg-white',
-    iconWrap: 'bg-amber-50 text-amber-600',
+    container: 'border-amber-200 dark:border-amber-800/80 bg-white dark:bg-slate-900',
+    iconWrap: 'bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400',
     icon: <AlertTriangle className="w-4 h-4" aria-hidden="true" />,
   },
   info: {
-    container: 'border-blue-200 bg-white',
-    iconWrap: 'bg-blue-50 text-blue-600',
+    container: 'border-blue-200 dark:border-blue-800/80 bg-white dark:bg-slate-900',
+    iconWrap: 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400',
     icon: <Info className="w-4 h-4" aria-hidden="true" />,
   },
 };
@@ -134,9 +134,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 {style.icon}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-slate-900 leading-snug">{item.title}</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">{item.title}</p>
                 {item.description && (
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
                     {item.description}
                   </p>
                 )}
@@ -145,7 +145,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Dismiss notification"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors shrink-0 cursor-pointer"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>

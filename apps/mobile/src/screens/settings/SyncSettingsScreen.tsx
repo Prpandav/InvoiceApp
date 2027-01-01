@@ -16,15 +16,16 @@ export const SyncSettingsScreen = ({ navigation }: any) => {
     parties: db.getFirstSync<any>('SELECT COUNT(*) as c FROM parties WHERE is_synced = 0')?.c || 0,
     products: db.getFirstSync<any>('SELECT COUNT(*) as c FROM products WHERE is_synced = 0')?.c || 0,
     transactions: db.getFirstSync<any>('SELECT COUNT(*) as c FROM transactions WHERE is_synced = 0')?.c || 0,
+    transactionItems: db.getFirstSync<any>('SELECT COUNT(*) as c FROM transaction_items WHERE is_synced = 0')?.c || 0,
     businessProfile: db.getFirstSync<any>('SELECT COUNT(*) as c FROM business_profile WHERE is_synced = 0')?.c || 0,
   };
 
   const handleManualSync = async () => {
-    try {
-      await triggerSync();
+    const ok = await triggerSync();
+    if (ok) {
       Alert.alert('Sync Complete', 'Local ledger synchronized with cloud database.');
-    } catch (e) {
-      Alert.alert('Sync Failed', 'Could not reach sync server. Check network connection.');
+    } else {
+      Alert.alert('Sync Failed', 'Could not reach sync server. Your data remains safe locally.');
     }
   };
 
@@ -77,9 +78,17 @@ export const SyncSettingsScreen = ({ navigation }: any) => {
                 <Text className="text-sm font-medium text-slate-700">Products & Inventory</Text>
                 <Text className="text-sm font-black text-slate-900">{pendingBreakdown.products}</Text>
               </View>
-              <View className="flex-row justify-between py-2.5">
+              <View className="flex-row justify-between py-2.5 border-b border-slate-100">
                 <Text className="text-sm font-medium text-slate-700">Invoices & Expenses</Text>
                 <Text className="text-sm font-black text-slate-900">{pendingBreakdown.transactions}</Text>
+              </View>
+              <View className="flex-row justify-between py-2.5 border-b border-slate-100">
+                <Text className="text-sm font-medium text-slate-700">Invoice Line Items</Text>
+                <Text className="text-sm font-black text-slate-900">{pendingBreakdown.transactionItems}</Text>
+              </View>
+              <View className="flex-row justify-between py-2.5">
+                <Text className="text-sm font-medium text-slate-700">Business Profile</Text>
+                <Text className="text-sm font-black text-slate-900">{pendingBreakdown.businessProfile}</Text>
               </View>
             </View>
 

@@ -14,8 +14,9 @@ export const PaymentSelector: React.FC<PaymentSelectorProps> = ({
 }) => {
   const options: { mode: PaymentMode; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
     { mode: 'CASH', icon: 'cash-outline', label: 'Cash' },
-    { mode: 'UPI', icon: 'qr-code-outline', label: 'UPI / QR' },
+    { mode: 'UPI', icon: 'qr-code-outline', label: 'UPI' },
     { mode: 'CARD', icon: 'card-outline', label: 'Card' },
+    { mode: 'BANK_TRANSFER', icon: 'business-outline', label: 'Bank' },
     { mode: 'CREDIT', icon: 'person-outline', label: 'Udhar' },
   ];
 

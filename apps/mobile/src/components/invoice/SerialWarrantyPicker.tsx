@@ -43,7 +43,7 @@ export const SerialWarrantyPicker: React.FC<SerialWarrantyPickerProps> = ({
       </TouchableOpacity>
 
       {/* Configuration Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
         <View className="flex-1 justify-end bg-black/50">
           <View className="bg-white p-5 rounded-t-3xl shadow-lg">
             <View className="flex-row justify-between items-center mb-4">

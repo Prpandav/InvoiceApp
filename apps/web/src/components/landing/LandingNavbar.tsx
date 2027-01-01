@@ -59,8 +59,8 @@ export function LandingNavbar() {
             </a>
           </nav>
 
-          {/* Right Action / Auth Buttons */}
-          <div className="hidden sm:flex items-center gap-3">
+          {/* Right Action / Auth Buttons (Desktop >= md) */}
+          <div className="hidden md:flex items-center gap-3">
             {isAuthenticated ? (
               <Link
                 href="/dashboard"
@@ -89,23 +89,25 @@ export function LandingNavbar() {
             )}
           </div>
 
-          {/* Mobile Hamburger Toggle */}
-          <div className="flex sm:hidden items-center gap-2">
+          {/* Mobile / Tablet Hamburger Toggle (< md) */}
+          <div className="flex md:hidden items-center gap-2">
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+              className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors cursor-pointer"
               aria-label="Toggle Navigation Menu"
+              aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
             </button>
           </div>
 
         </div>
       </div>
 
-      {/* Mobile Menu Dropdown */}
+      {/* Mobile / Tablet Menu Dropdown */}
       {mobileMenuOpen && (
-        <div className="sm:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 animate-in slide-in-from-top-2">
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 animate-in slide-in-from-top-2">
           <div className="flex flex-col space-y-3 text-base font-semibold text-slate-700">
             <a
               href="#features"

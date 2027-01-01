@@ -494,36 +494,36 @@ export default function NewInvoicePage() {
   return (
     <div className="space-y-4">
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <Link
             href="/invoices"
             aria-label="Back to invoices"
-            className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors text-slate-600"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500/40 transition-colors text-slate-600 dark:text-slate-400"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex flex-wrap items-center gap-2">
               <span>POS Billing Terminal</span>
-              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold">
+              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold">
                 {invoiceNumber}
               </span>
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               High-speed retail invoicing with barcode support &amp; GST auto-calculation
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="hidden md:inline text-slate-500 font-mono text-[11px]">
+          <span className="hidden md:inline text-slate-500 dark:text-slate-400 font-mono text-xs">
             Shortcuts:{' '}
-            <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-slate-700">
+            <kbd className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">
               F2
             </kbd>{' '}
             Save ·{' '}
-            <kbd className="bg-slate-100 px-1.5 py-0.5 rounded border border-slate-300 text-slate-700">
+            <kbd className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300">
               F9
             </kbd>{' '}
             Save &amp; Print
@@ -533,9 +533,9 @@ export default function NewInvoicePage() {
 
       {/* Success Notification Banner */}
       {successBanner && (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs text-emerald-900 font-semibold animate-in fade-in">
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-3 text-sm text-emerald-900 dark:text-emerald-200 font-medium animate-in fade-in">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Invoice saved and synchronized to cloud successfully!</span>
           </div>
           <div className="flex items-center gap-2">
@@ -572,7 +572,7 @@ export default function NewInvoicePage() {
                 value={productSearch}
                 onChange={(e) => setProductSearch(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                className="w-full h-11 pl-10 pr-4 text-xs rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-xs transition-all font-medium"
+                className="w-full h-11 pl-10 pr-4 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 shadow-xs transition-all font-medium"
               />
             </div>
 
@@ -581,7 +581,7 @@ export default function NewInvoicePage() {
               <div
                 role="listbox"
                 aria-label="Product search results"
-                className="absolute top-12 left-0 right-0 z-30 bg-white rounded-xl shadow-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden"
+                className="absolute top-12 left-0 right-0 z-30 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden"
               >
                 {searchResults.map((p) => (
                   <button
@@ -590,19 +590,19 @@ export default function NewInvoicePage() {
                     role="option"
                     aria-selected={false}
                     onClick={() => handleAddToCart(p)}
-                    className="w-full text-left p-3 hover:bg-blue-50 focus:bg-blue-50 focus:outline-hidden cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
+                    className="w-full text-left p-3 hover:bg-blue-50 dark:hover:bg-slate-800 focus:bg-blue-50 dark:focus:bg-slate-800 focus:outline-hidden cursor-pointer transition-colors flex items-center justify-between gap-3 text-sm"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 truncate">{p.name}</div>
-                      <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 truncate">{p.name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
                         HSN: {p.hsnSacCode} ·{' '}
                         <span
                           className={
                             p.stockQuantity <= 0
-                              ? 'text-rose-600 font-semibold'
+                              ? 'text-rose-600 dark:text-rose-400 font-semibold'
                               : p.stockQuantity <= (p.lowStockThreshold ?? 5)
-                                ? 'text-amber-700 font-semibold'
-                                : 'text-emerald-700 font-semibold'
+                                ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                                : 'text-emerald-700 dark:text-emerald-400 font-semibold'
                           }
                         >
                           Stock: {p.stockQuantity} {p.unitOfMeasure}
@@ -611,7 +611,7 @@ export default function NewInvoicePage() {
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="font-bold text-slate-900 font-mono tabular-nums text-sm">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums text-sm">
                         {formatRupees(p.salePrice)}
                       </span>
                     </div>
@@ -623,16 +623,16 @@ export default function NewInvoicePage() {
 
           {/* Cart Items Table */}
           <Card>
-            <CardHeader className="py-3 px-4 flex items-center justify-between border-b border-slate-100">
+            <CardHeader className="py-3 px-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="w-4 h-4 text-blue-600" />
-                <CardTitle className="text-xs">Invoice Items ({cart.length})</CardTitle>
+                <CardTitle className="text-sm">Invoice Items ({cart.length})</CardTitle>
               </div>
               {cart.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setIsClearConfirmOpen(true)}
-                  className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                 >
                   Clear All
                 </button>
@@ -642,27 +642,27 @@ export default function NewInvoicePage() {
             <CardContent className="p-0">
               {cart.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 space-y-2">
-                  <Receipt className="w-10 h-10 mx-auto text-slate-300" />
-                  <h3 className="text-sm font-bold text-slate-700">No items added to bill</h3>
-                  <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                  <Receipt className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+                  <h3 className="text-base font-semibold text-slate-700 dark:text-slate-300">No items added to bill</h3>
+                  <p className="text-sm text-slate-400 max-w-xs mx-auto">
                     Use the search bar above or scan barcodes with your USB/Bluetooth scanner.
                   </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
+                  <table className="w-full text-left text-sm border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50/60 text-[10px] font-bold text-slate-400 uppercase">
-                        <th className="py-2.5 px-4">#</th>
-                        <th className="py-2.5 px-3">Item Description</th>
-                        <th className="py-2.5 px-2 text-center">Rate</th>
-                        <th className="py-2.5 px-3 text-center">Quantity</th>
-                        <th className="py-2.5 px-3 text-right">Tax (GST)</th>
-                        <th className="py-2.5 px-3 text-right">Total</th>
-                        <th className="py-2.5 px-3 text-center"></th>
+                      <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        <th className="py-3 px-4">#</th>
+                        <th className="py-3 px-3">Item Description</th>
+                        <th className="py-3 px-2 text-center">Rate</th>
+                        <th className="py-3 px-3 text-center">Quantity</th>
+                        <th className="py-3 px-3 text-right">Tax (GST)</th>
+                        <th className="py-3 px-3 text-right">Total</th>
+                        <th className="py-3 px-3 text-center"></th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {cart.map((item, idx) => {
                         const tax = calculateItemTax(
                           item.unitPricePaise,
@@ -677,18 +677,18 @@ export default function NewInvoicePage() {
                         const overStock = sourceProduct ? item.quantity > sourceProduct.stockQuantity : false;
 
                         return (
-                          <tr key={item.productId} className="hover:bg-slate-50/50">
-                            <td className="py-3 px-4 font-mono text-slate-500">{idx + 1}</td>
-                            <td className="py-3 px-3 font-bold text-slate-900">
+                          <tr key={item.productId} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                            <td className="py-3 px-4 font-mono text-slate-500 dark:text-slate-400">{idx + 1}</td>
+                            <td className="py-3 px-3 font-medium text-slate-900 dark:text-slate-100">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span>{item.productName}</span>
                                 {overStock && (
-                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                  <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
                                     Low stock ({sourceProduct?.stockQuantity})
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] font-mono text-slate-500 font-normal">
+                              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-normal">
                                 HSN: {item.hsnSacCode} · {item.taxRatePercent}% GST
                               </span>
                               <div className="mt-1.5">
@@ -704,7 +704,7 @@ export default function NewInvoicePage() {
                                       onChange={(e) =>
                                         updateItemSerial(item.productId, e.target.value)
                                       }
-                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 bg-white w-32 font-mono text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
+                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 w-32 font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
                                     />
                                     <input
                                       type="text"
@@ -714,50 +714,50 @@ export default function NewInvoicePage() {
                                       onChange={(e) =>
                                         updateItemWarranty(item.productId, e.target.value)
                                       }
-                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 bg-white w-24 text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
+                                      className="h-8 px-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 w-24 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
                                     />
                                   </div>
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => toggleExpandSerial(item.productId)}
-                                    className="text-[11px] text-blue-600 hover:underline font-medium cursor-pointer"
+                                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                                   >
                                     + Serial / Warranty
                                   </button>
                                 )}
                               </div>
                             </td>
-                            <td className="py-3 px-2 text-center font-mono tabular-nums font-medium text-slate-700">
+                            <td className="py-3 px-2 text-center tabular-nums font-medium text-slate-700 dark:text-slate-300">
                               {formatRupees(item.unitPricePaise)}
                             </td>
                             <td className="py-3 px-3 text-center">
-                              <div className="inline-flex items-center border border-slate-300 rounded-lg bg-white overflow-hidden shadow-2xs">
+                              <div className="inline-flex items-center border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
                                 <button
                                   type="button"
                                   aria-label={`Decrease quantity for ${item.productName}`}
                                   onClick={() => updateQuantity(item.productId, -1)}
-                                  className="p-2 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                                 >
                                   <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
-                                <span className="w-8 text-center font-bold font-mono tabular-nums text-xs text-slate-900 select-none">
+                                <span className="w-8 text-center font-semibold font-mono tabular-nums text-sm text-slate-900 dark:text-slate-100 select-none">
                                   {item.quantity}
                                 </span>
                                 <button
                                   type="button"
                                   aria-label={`Increase quantity for ${item.productName}`}
                                   onClick={() => updateQuantity(item.productId, 1)}
-                                  className="p-2 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
+                                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                                 >
                                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             </td>
-                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-600">
+                            <td className="py-3 px-3 text-right tabular-nums text-slate-600 dark:text-slate-400">
                               {formatRupees(tax.totalTaxPaise)}
                             </td>
-                            <td className="py-3 px-3 text-right font-bold font-mono tabular-nums text-slate-900">
+                            <td className="py-3 px-3 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                               {formatRupees(tax.grandTotalPaise)}
                             </td>
                             <td className="py-3 px-3 text-center">
@@ -765,7 +765,7 @@ export default function NewInvoicePage() {
                                 type="button"
                                 aria-label={`Remove ${item.productName} from bill`}
                                 onClick={() => removeCartItem(item.productId)}
-                                className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
@@ -782,7 +782,7 @@ export default function NewInvoicePage() {
 
           {/* Quick-Pick Popular Catalog Items */}
           <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-blue-500" />
               <span>Quick-Add Catalog</span>
             </div>
@@ -790,23 +790,24 @@ export default function NewInvoicePage() {
               {products.slice(0, 6).map((p) => (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => handleAddToCart(p)}
-                  className="p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-blue-500 hover:bg-blue-50/50 text-left transition-all shadow-2xs group"
+                  className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-slate-800/80 text-left transition-all shadow-2xs group cursor-pointer"
                 >
-                  <div className="font-bold text-xs text-slate-800 truncate group-hover:text-blue-600">
+                  <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">
                     {p.name}
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
-                    <span className="font-mono font-black text-slate-900">
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <span className="tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                       {formatRupees(p.salePrice)}
                     </span>
                     <span
-                      className={`text-[11px] font-semibold ${
+                      className={`text-xs font-medium ${
                         p.stockQuantity <= 0
-                          ? 'text-rose-600'
+                          ? 'text-rose-600 dark:text-rose-400'
                           : p.stockQuantity <= (p.lowStockThreshold ?? 5)
-                            ? 'text-amber-700'
-                            : 'text-emerald-700'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-emerald-700 dark:text-emerald-400'
                       }`}
                     >
                       {p.stockQuantity <= 0 ? 'Out of stock' : `Stock: ${p.stockQuantity}`}
@@ -821,17 +822,17 @@ export default function NewInvoicePage() {
         {/* Right Pane: Sticky Settlement & Customer Selection (5 Columns) */}
         <div className="lg:col-span-5 space-y-4">
           <Card className="sticky top-4">
-            <CardHeader className="py-3.5 px-5 border-b border-slate-100">
-              <CardTitle className="text-sm">Invoice Summary &amp; Settlement</CardTitle>
+            <CardHeader className="py-3.5 px-5 border-b border-slate-100 dark:border-slate-800">
+              <CardTitle className="text-base">Invoice Summary &amp; Settlement</CardTitle>
             </CardHeader>
 
-            <CardContent className="p-5 space-y-4 text-xs">
+            <CardContent className="p-5 space-y-4 text-sm">
               {/* Customer Selector (MANDATORY) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="font-bold text-slate-800 flex items-center gap-1">
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                     <span>Customer / Billed To</span>
-                    <span className="text-amber-700 text-[11px] font-bold">* Required</span>
+                    <span className="text-amber-700 dark:text-amber-400 text-xs font-medium">* Required</span>
                   </span>
                   <button
                     type="button"
@@ -843,7 +844,7 @@ export default function NewInvoicePage() {
                       setNewPartyError('');
                       setIsAddPartyOpen(true);
                     }}
-                    className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>New Customer</span>
@@ -851,23 +852,23 @@ export default function NewInvoicePage() {
                 </div>
 
                 {validationError && (
-                  <div className="mb-2 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <div className="mb-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-300 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                     <span>{validationError}</span>
                   </div>
                 )}
 
                 {selectedParty ? (
-                  <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between shadow-2xs">
+                  <div className="p-3 bg-blue-50/70 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/70 rounded-xl flex items-center justify-between shadow-2xs">
                     <div className="flex items-center gap-2.5 min-w-0 mr-2">
-                      <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0">
+                      <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-semibold text-xs shrink-0">
                         {selectedParty.name.slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate text-xs">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100 truncate text-sm">
                           {selectedParty.name}
                         </div>
-                        <div className="text-[11px] text-slate-600 truncate flex flex-wrap items-center gap-2 mt-0.5">
+                        <div className="text-xs text-slate-600 dark:text-slate-400 truncate flex flex-wrap items-center gap-2 mt-0.5">
                           {selectedParty.phoneNumber && (
                             <span className="inline-flex items-center gap-1 font-mono">
                               <Phone className="w-3 h-3" aria-hidden="true" />
@@ -878,8 +879,8 @@ export default function NewInvoicePage() {
                           <span
                             className={
                               selectedParty.balance > 0
-                                ? 'text-rose-600 font-bold'
-                                : 'text-slate-400 font-medium'
+                                ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                                : 'text-slate-500 dark:text-slate-400 font-medium'
                             }
                           >
                             Udhar: {formatRupees(selectedParty.balance)}
@@ -893,7 +894,7 @@ export default function NewInvoicePage() {
                         setSelectedPartyId('');
                         setPartySearchQuery('');
                       }}
-                      className="px-2.5 py-1 text-[11px] font-bold text-blue-700 bg-white border border-blue-200 rounded-lg hover:bg-blue-100/50 shadow-2xs shrink-0 transition-colors"
+                      className="px-2.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100/50 dark:hover:bg-blue-900/50 shadow-2xs shrink-0 transition-colors cursor-pointer"
                     >
                       Change
                     </button>
@@ -902,8 +903,8 @@ export default function NewInvoicePage() {
                   <div
                     className={`p-2.5 rounded-xl border ${
                       validationError
-                        ? 'border-rose-300 bg-rose-50/40'
-                        : 'border-amber-300 bg-amber-50/40'
+                        ? 'border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/30'
+                        : 'border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/30'
                     } space-y-2`}
                   >
                     <div className="relative">
@@ -918,13 +919,13 @@ export default function NewInvoicePage() {
                           setPartySearchQuery(e.target.value);
                           setValidationError(null);
                         }}
-                        className="w-full h-8 pl-8 pr-2.5 text-xs rounded-lg bg-white border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        className="w-full h-9 pl-8 pr-2.5 text-sm rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                       />
                     </div>
 
-                    <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                    <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
                       {filteredParties.length === 0 ? (
-                        <div className="p-3 text-center text-slate-400 text-[11px]">
+                        <div className="p-3 text-center text-slate-400 text-xs">
                           <p>No customer found</p>
                           <button
                             type="button"
@@ -932,7 +933,7 @@ export default function NewInvoicePage() {
                               setNewPartyName(partySearchQuery);
                               setIsAddPartyOpen(true);
                             }}
-                            className="mt-1 text-blue-600 font-bold hover:underline inline-flex items-center gap-1"
+                            className="mt-1 text-blue-600 dark:text-blue-400 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <UserPlus className="w-3 h-3" />
                             <span>Create &quot;{partySearchQuery || 'Customer'}&quot;</span>
@@ -948,19 +949,19 @@ export default function NewInvoicePage() {
                               setPartySearchQuery('');
                               setValidationError(null);
                             }}
-                            className="w-full px-2.5 py-1.5 text-left hover:bg-blue-50 transition-colors flex items-center justify-between"
+                            className="w-full px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between cursor-pointer"
                           >
                             <div className="truncate">
-                              <span className="font-bold text-slate-900 text-xs">{p.name}</span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{p.name}</span>
                               {p.phoneNumber && (
-                                <span className="text-[10px] text-slate-500 ml-1.5 font-mono">
+                                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5 font-mono">
                                   ({p.phoneNumber})
                                 </span>
                               )}
                             </div>
                             <span
-                              className={`text-[10px] font-mono shrink-0 ml-2 ${
-                                p.balance > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'
+                              className={`text-xs font-mono tabular-nums shrink-0 ml-2 ${
+                                p.balance > 0 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               Udhar: {formatRupees(p.balance)}
@@ -975,7 +976,7 @@ export default function NewInvoicePage() {
 
               {/* Bill Date */}
               <div>
-                <label htmlFor="pos-invoice-date" className="font-semibold text-slate-700 mb-1.5 block">
+                <label htmlFor="pos-invoice-date" className="font-semibold text-slate-700 dark:text-slate-300 mb-1.5 block">
                   Invoice Date
                 </label>
                 <input
@@ -983,36 +984,36 @@ export default function NewInvoicePage() {
                   type="date"
                   value={invoiceDate}
                   onChange={(e) => setInvoiceDate(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  className="w-full h-10 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                 />
               </div>
 
               {/* Price Calculation Box */}
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <div className="flex justify-between text-slate-600">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Taxable Subtotal:</span>
                   <span className="font-mono font-bold">{formatRupees(totals.subtotalPaise)}</span>
                 </div>
 
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>CGST (Central Tax):</span>
                   <span className="font-mono">{formatRupees(totals.cgstPaise)}</span>
                 </div>
 
-                <div className="flex justify-between text-slate-600">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>SGST (State Tax):</span>
                   <span className="font-mono">{formatRupees(totals.sgstPaise)}</span>
                 </div>
 
                 {totals.igstPaise > 0 && (
-                  <div className="flex justify-between text-slate-600">
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>IGST (Interstate):</span>
                     <span className="font-mono">{formatRupees(totals.igstPaise)}</span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between pt-1 border-t border-slate-200">
-                  <label htmlFor="pos-discount" className="text-slate-700 font-medium">
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-700">
+                  <label htmlFor="pos-discount" className="text-slate-700 dark:text-slate-300 font-medium">
                     Special Discount (₹):
                   </label>
                   <input
@@ -1023,20 +1024,20 @@ export default function NewInvoicePage() {
                     placeholder="0"
                     value={discountRupees}
                     onChange={(e) => setDiscountRupees(e.target.value)}
-                    className="w-24 h-8 text-right px-2 rounded-lg bg-white border border-slate-300 text-xs font-mono tabular-nums font-bold focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    className="w-24 h-8 text-right px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono tabular-nums font-bold focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
                   />
                 </div>
 
                 {totals.roundOffPaise !== 0 && (
-                  <div className="flex justify-between text-[11px] text-slate-500">
+                  <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Round Off:</span>
-                    <span className="font-mono">{formatRupees(totals.roundOffPaise)}</span>
+                    <span className="tabular-nums">{formatRupees(totals.roundOffPaise)}</span>
                   </div>
                 )}
 
-                <div className="flex justify-between pt-2 border-t-2 border-slate-900 text-base font-black text-slate-900">
+                <div className="flex justify-between pt-2.5 border-t-2 border-slate-900 dark:border-slate-500 text-base font-bold text-slate-900 dark:text-slate-100">
                   <span>Grand Total:</span>
-                  <span className="font-mono text-blue-600 text-lg">
+                  <span className="tabular-nums text-blue-600 dark:text-blue-400 text-lg">
                     {formatRupees(totals.grandTotalPaise)}
                   </span>
                 </div>
@@ -1044,7 +1045,7 @@ export default function NewInvoicePage() {
 
               {/* Payment Mode */}
               <div>
-                <span className="font-semibold text-slate-700 mb-1.5 block">Payment Mode</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">Payment Mode</span>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="Payment mode">
                   {(['CASH', 'UPI', 'CARD', 'BANK_TRANSFER', 'CREDIT'] as const).map((mode) => (
                     <button
@@ -1057,10 +1058,10 @@ export default function NewInvoicePage() {
                           setAmountPaidRupees('0.00');
                         }
                       }}
-                      className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`py-2 px-2 text-xs font-semibold rounded-xl border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         paymentMode === mode
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-2xs'
-                          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                          ? 'border-blue-600 dark:border-blue-500 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 shadow-2xs'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/70'
                       }`}
                     >
                       <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1080,8 +1081,8 @@ export default function NewInvoicePage() {
 
               {/* Amount Paid (if Credit) */}
               {paymentMode === 'CREDIT' && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1.5">
-                  <label htmlFor="pos-credit-advance" className="font-bold text-amber-900 block">
+                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-sm space-y-1.5">
+                  <label htmlFor="pos-credit-advance" className="font-semibold text-amber-900 dark:text-amber-200 block text-xs">
                     Initial Advance Received (₹)
                   </label>
                   <input
@@ -1093,9 +1094,9 @@ export default function NewInvoicePage() {
                     value={amountPaidRupees}
                     onChange={(e) => setAmountPaidRupees(e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-9 px-3 rounded-lg bg-white border border-amber-300 font-mono tabular-nums font-bold text-amber-900 text-xs focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                    className="w-full h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 tabular-nums font-semibold text-amber-900 dark:text-amber-200 text-sm focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
                   />
-                  <div className="text-[11px] text-amber-800">
+                  <div className="text-xs text-amber-800 dark:text-amber-300">
                     Remaining balance of{' '}
                     <strong>
                       {formatRupees(
@@ -1112,7 +1113,7 @@ export default function NewInvoicePage() {
               )}
 
               {/* Action Buttons */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <Button
                   className="w-full"
                   size="lg"
@@ -1150,7 +1151,7 @@ export default function NewInvoicePage() {
       >
         <form onSubmit={handleCreateCustomer} className="space-y-4">
           {newPartyError && (
-            <div role="alert" className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div role="alert" className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-700 dark:text-rose-300 font-medium">
               {newPartyError}
             </div>
           )}
@@ -1187,14 +1188,14 @@ export default function NewInvoicePage() {
           />
 
           <div>
-            <label htmlFor="pos-party-state" className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor="pos-party-state" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               State (GST Place of Supply)
             </label>
             <select
               id="pos-party-state"
               value={newPartyStateCode}
               onChange={(e) => setNewPartyStateCode(e.target.value)}
-              className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
             >
               {INDIAN_STATES.map((s) => (
                 <option key={s.code} value={s.code}>

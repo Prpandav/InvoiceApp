@@ -47,7 +47,8 @@ export const DashboardScreen = ({ navigation }: any) => {
 
     try {
       refreshPendingCount();
-      const todayIso = new Date().toISOString().split('T')[0];
+      const nowDate = new Date();
+      const todayIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 
       // 1. Today's Total Billed Sales & Count
       const salesRow = db.getFirstSync<{ total: number; count: number }>(
@@ -272,21 +273,21 @@ export const DashboardScreen = ({ navigation }: any) => {
               <TouchableOpacity
                 onPress={() => navigation.navigate('CreateInvoice')}
                 activeOpacity={0.85}
-                className="flex-1 mr-1.5 bg-brand-600 active:bg-brand-700 hover:bg-brand-700 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-sm shadow-blue-500/20 transition-colors"
+                className="flex-1 mr-1.5 bg-brand-600 active:bg-brand-700 h-12 rounded-2xl px-2 py-3 flex-row items-center justify-center shadow-sm shadow-blue-500/20"
               >
-                <Ionicons name="receipt" size={18} color="#FFFFFF" className="shrink-0" />
-                <Text className="text-white font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
-                  + NEW BILL
+                <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
+                <Text className="text-white font-bold text-xs ml-1.5 tracking-wide shrink" numberOfLines={1} ellipsizeMode="tail">
+                  NEW BILL
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => setZReportVisible(true)}
                 activeOpacity={0.85}
-                className="flex-1 ml-1.5 bg-white active:bg-slate-50 hover:bg-slate-50 border border-slate-200/90 h-13 rounded-2xl px-2 py-3.5 flex-row items-center justify-center shadow-xs transition-colors"
+                className="flex-1 ml-1.5 bg-white active:bg-slate-50 border border-slate-200/90 h-12 rounded-2xl px-2 py-3 flex-row items-center justify-center shadow-sm"
               >
-                <Ionicons name="analytics-outline" size={18} color="#0F172A" className="shrink-0" />
-                <Text className="text-slate-900 font-bold text-xs ml-1.5 tracking-wide shrink-1" numberOfLines={1} ellipsizeMode="tail">
+                <Ionicons name="analytics-outline" size={18} color="#0F172A" />
+                <Text className="text-slate-900 font-bold text-xs ml-1.5 tracking-wide shrink" numberOfLines={1} ellipsizeMode="tail">
                   DAY SUMMARY
                 </Text>
               </TouchableOpacity>
@@ -378,7 +379,7 @@ export const DashboardScreen = ({ navigation }: any) => {
             </View>
             <Text className="text-sm font-bold text-slate-800">No Invoices Created Yet</Text>
             <Text className="text-xs text-slate-400 text-center mt-1">
-              Tap "+ NEW BILL" above to issue your first invoice.
+              Tap &quot;NEW BILL&quot; above to issue your first invoice.
             </Text>
           </View>
         ) : (
@@ -403,7 +404,7 @@ export const DashboardScreen = ({ navigation }: any) => {
                   </View>
                   <View className="flex-1 min-w-0">
                     <View className="flex-row items-center">
-                      <Text className="text-sm font-bold text-slate-900 mr-2 flex-1 shrink-1" numberOfLines={1}>
+                      <Text className="text-sm font-bold text-slate-900 mr-2 flex-1 shrink" numberOfLines={1}>
                         {item.invoiceNumber || 'BILL'}
                       </Text>
                       <View className="shrink-0">
@@ -443,7 +444,7 @@ export const DashboardScreen = ({ navigation }: any) => {
       </View>
 
       {/* Expense Modal */}
-      <Modal visible={expenseModalVisible} animationType="slide" transparent>
+      <Modal visible={expenseModalVisible} animationType="slide" transparent onRequestClose={() => setExpenseModalVisible(false)}>
         <ExpenseForm
           onClose={() => setExpenseModalVisible(false)}
           onSuccess={() => {

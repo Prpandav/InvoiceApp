@@ -115,6 +115,7 @@ model Transaction {
   status                  String   @default("UNPAID")
   isVoided                Int      @default(0) @map("is_voided")
   voidReason              String?  @map("void_reason")
+  settlements             Json?    @default("[]")
   idempotencyKey          String?  @unique @map("idempotency_key")
   updatedAt               DateTime @default(now()) @map("updated_at")
   isSynced                Int      @default(1) @map("is_synced")

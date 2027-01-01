@@ -80,10 +80,57 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (res.data?.success && res.data?.data) {
         // Only update if this request matches the currently active business
         if (activeBusinessIdRef.current === targetBusinessId) {
-          const { products: sProducts, parties: sParties, transactions: sTxns } = res.data.data;
-          const newProducts = sProducts || [];
-          const newParties = sParties || [];
-          const newTxns = sTxns || [];
+          const {
+            products: sProducts,
+            parties: sParties,
+            transactions: sTxns,
+            transactionItems: sItems,
+          } = res.data.data;
+          const newProducts: Product[] = sProducts || [];
+          const newParties: Party[] = sParties || [];
+          const rawTxns: Transaction[] = sTxns || [];
+          const rawItems: TransactionItem[] = sItems || [];
+
+          const partyMap = new Map<string, Party>();
+          newParties.forEach((p) => partyMap.set(p.id, p));
+
+          const productMap = new Map<string, Product>();
+          newProducts.forEach((p) => productMap.set(p.id, p));
+
+          // Group pulled line items by transactionId and hydrate UI display fields
+          const itemsByTxn = new Map<string, TransactionItem[]>();
+          rawItems.forEach((item) => {
+            const product = item.productId ? productMap.get(item.productId) : undefined;
+            const hydrated: TransactionItem = {
+              ...item,
+              productName: item.productName || product?.name || 'Item',
+              hsnSacCode: item.hsnSacCode || product?.hsnSacCode || '',
+            };
+            const list = itemsByTxn.get(item.transactionId) || [];
+            list.push(hydrated);
+            itemsByTxn.set(item.transactionId, list);
+          });
+
+          const newTxns: Transaction[] = rawTxns.map((t) => {
+            let parsedSettlements: SettlementRecord[] = [];
+            if (Array.isArray(t.settlements)) {
+              parsedSettlements = t.settlements;
+            } else if (typeof t.settlements === 'string') {
+              try {
+                const parsed = JSON.parse(t.settlements);
+                if (Array.isArray(parsed)) parsedSettlements = parsed;
+              } catch {
+                parsedSettlements = [];
+              }
+            }
+            const party = t.partyId ? partyMap.get(t.partyId) : undefined;
+            return {
+              ...t,
+              partyName: t.partyName || party?.name || undefined,
+              items: itemsByTxn.get(t.id) || t.items || [],
+              settlements: parsedSettlements,
+            };
+          });
 
           setProducts(newProducts);
           setParties(newParties);
